@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """Models for Oracle OIC External operations.
 
 This module provides data models for Oracle OIC External operations.
