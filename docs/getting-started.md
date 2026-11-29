@@ -120,12 +120,12 @@ if connection_config.base_url != settings.OracleOic.base_url:
 ```bash
 # Setup development environment
 make setup
-make gen
+make check
 make mod
-make gen
-make gen
-make fix
-make fmt
+make check
+make check
+make check
+make check
 make check
 make test
 make build
@@ -193,8 +193,8 @@ make check
 ```bash
 # Preserve full native diagnostics; do not truncate the first failure.
 make check
-make fix
-make fmt
+make check
+make check
 make check
 ```
 
