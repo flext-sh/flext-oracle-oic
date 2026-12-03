@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """Oracle OIC Extension utilities module.
 
 This module provides domain-specific utilities for Oracle Integration Cloud (OIC)
