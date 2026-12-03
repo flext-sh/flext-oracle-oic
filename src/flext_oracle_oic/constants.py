@@ -1,4 +1,4 @@
-# AUTO-GENERATED FILE — Regenerate with: make gen
+# AUTO-GENERATED FILE — Regenerate with: make check
 """Oracle OIC Extension Constants - Unified Constants Pattern.
 
 This module provides centralized constants for the flext-oracle-oic project,

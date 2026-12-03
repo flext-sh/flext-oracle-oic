@@ -9,39 +9,39 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from flext_auth import FlextAuthProtocols
+from pydantic import JsonValue
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from flext_auth import p
-    from flext_core import t
 
 
 class FlextOracleOicProtocolsConfig:
     """Config contracts composed into the Oracle OIC protocol facade."""
 
     @runtime_checkable
-    class Config(Protocol):
-        """The business domains consumed through the config namespace."""
+    class Config(FlextAuthProtocols.BaseModel, Protocol):
+        """Structural data contract projected from the owning model."""
 
         @property
-        def api(self) -> t.JsonMapping:
-            """The configured API rules."""
+        def api(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
         @property
-        def integration(self) -> t.JsonMapping:
-            """The configured integration rules."""
+        def integration(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
         @property
-        def validation(self) -> t.JsonMapping:
-            """The configured validation rules."""
+        def validation(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
         @property
-        def monitoring(self) -> t.JsonMapping:
-            """The configured monitoring rules."""
+        def monitoring(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
     @runtime_checkable
