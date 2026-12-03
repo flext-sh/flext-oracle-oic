@@ -120,7 +120,7 @@ if connection_config.base_url != settings.OracleOic.base_url:
 ```bash
 # Setup development environment
 make setup
-make check
+make lints
 make mod
 make check
 make tests
