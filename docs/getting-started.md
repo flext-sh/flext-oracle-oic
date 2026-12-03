@@ -120,14 +120,10 @@ if connection_config.base_url != settings.OracleOic.base_url:
 ```bash
 # Setup development environment
 make setup
-make gen
-make mod
-make gen
-make gen
-make fix
-make fmt
 make check
-make test
+make mod
+make check
+make tests
 make build
 
 ```
@@ -136,7 +132,7 @@ make build
 
 ```bash
 # Preserve the canonical persistent testmon database and runner budgets.
-make test
+make tests
 make test-full
 make test-file FILE=tests/unit/test_models.py
 
@@ -192,9 +188,6 @@ make check
 
 ```bash
 # Preserve full native diagnostics; do not truncate the first failure.
-make check
-make fix
-make fmt
 make check
 ```
 
