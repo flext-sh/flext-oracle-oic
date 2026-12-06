@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping, MutableSequence, Sequence
+from collections.abc import Generator, Mapping, MutableSequence, Sequence
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -71,7 +71,7 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
             expected_data: t.JsonMapping,
             status_codes: tuple[int, int],
             seen: MutableSequence[tuple[str, str, str | None, str | None, bytes]],
-        ) -> Iterator[str]:
+        ) -> Generator[str]:
             """Serve the OAuth and resource peer for the public OIC client.
 
             Args:
