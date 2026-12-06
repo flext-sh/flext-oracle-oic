@@ -338,14 +338,15 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
             "Content-Type": "application/json",
         }
         api_config = FlextApiSettings.model_validate({
-            "base_url": self.oic_settings.OracleOic.base_url,
-            "timeout": self.oic_settings.OracleOic.request_timeout,
-            "max_retries": self.oic_settings.OracleOic.max_retries,
-            "verify_ssl": self.oic_settings.OracleOic.verify_ssl,
-            "default_headers": auth_headers,
-            "headers": auth_headers,
-            "log_requests": False,
-            "log_responses": False,
+            "Api": {
+                "base_url": self.oic_settings.OracleOic.base_url,
+                "timeout": self.oic_settings.OracleOic.request_timeout,
+                "max_retries": self.oic_settings.OracleOic.max_retries,
+                "verify_ssl": self.oic_settings.OracleOic.verify_ssl,
+                "default_headers": auth_headers,
+                "log_requests": False,
+                "log_responses": False,
+            },
         })
         self._monitoring_client = FlextApi(runtime_settings=api_config)
 
