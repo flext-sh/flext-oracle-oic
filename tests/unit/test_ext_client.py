@@ -8,9 +8,6 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
-import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
 from urllib.parse import parse_qs
 
 from tests import FlextOracleOicClient, c, m, p, t, tm, u
@@ -157,10 +154,10 @@ class TestsFlextOracleOicExtClient:
     @c.Tests.MARK.parametrize(
         ("method", "token_status", "resource_status"),
         [
-            ("GET", 200, 200),
-            ("POST", 200, 200),
-            ("GET", 401, 200),
-            ("GET", 200, 403),
+            ("GET", c.OracleOic.API.HTTP_STATUS_OK, c.OracleOic.API.HTTP_STATUS_OK),
+            ("POST", c.OracleOic.API.HTTP_STATUS_OK, c.OracleOic.API.HTTP_STATUS_OK),
+            ("GET", 401, c.OracleOic.API.HTTP_STATUS_OK),
+            ("GET", c.OracleOic.API.HTTP_STATUS_OK, 403),
         ],
     )
     @staticmethod
@@ -180,128 +177,47 @@ class TestsFlextOracleOicExtClient:
         )
         expected_basic = f"Basic {base64.b64encode(credentials.encode()).decode()}"
         access_value = c.Tests.GENERIC_SECRET
-        access_payload = json.dumps({
-            "access_token": access_value,
-            "token_type": "Bearer",
-        }).encode()
         expected_data: t.JsonMapping = {
             "received": "ok",
             "count": 2,
             "enabled": True,
             "nested": {"items": [1, None, "value"]},
         }
-        response_payload = json.dumps(expected_data).encode()
-
-        class Handler(BaseHTTPRequestHandler):
-            """Accept the declared OAuth form and observe authenticated requests."""
-
-            def record_request(self) -> bytes:
-                """Read and retain the request bytes actually received."""
-                body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-                seen.append((
-                    self.command,
-                    self.path,
-                    self.headers.get("Authorization"),
-                    self.headers.get("Content-Type"),
-                    body,
-                ))
-                return body
-
-            def send_payload(self, status: int, payload: bytes) -> None:
-                """Write a response through the local HTTP connection."""
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-
-            def respond_resource(self, body: bytes) -> None:
-                """Require Bearer authentication and preserve JSON value types."""
-                if self.headers.get("Authorization") != f"Bearer {access_value}":
-                    self.send_error(401, "Invalid resource authorization")
-                    return
-                if self.command == "POST" and (
-                    self.headers.get("Content-Type") != "application/json"
-                    or u.json_mapping_adapter().validate_json(body) != expected_data
-                ):
-                    self.send_error(400, "Invalid resource JSON")
-                    return
-                payload = (
-                    response_payload
-                    if resource_status == 200
-                    else b'{"error":"forbidden"}'
+        with u.Tests.oic_http_server(
+            expected_basic,
+            expected_form,
+            expected_data,
+            (token_status, resource_status),
+            seen,
+        ) as base_url:
+            connection = m.OracleOic.OICConnectionConfig(base_url=base_url)
+            auth = m.OracleOic.OICAuthConfig(
+                oauth_client_id=auth_config.oauth_client_id,
+                oauth_client_secret=auth_config.oauth_client_secret,
+                oauth_token_url=f"{base_url}/oauth/token",
+                oauth_client_aud=None,
+                oauth_scope=scope,
+            )
+            with FlextOracleOicClient(
+                connection_config=connection,
+                auth_config=auth,
+            ) as client:
+                result = client.make_request(
+                    method,
+                    "/probe",
+                    json=expected_data if method == "POST" else None,
                 )
-                self.send_payload(resource_status, payload)
 
-            def do_POST(self) -> None:
-                """Validate the token form or receive a resource JSON request."""
-                body = self.record_request()
-                if self.path != "/oauth/token":
-                    self.respond_resource(body)
-                    return
-                if self.headers.get("Authorization") != expected_basic:
-                    self.send_error(401, "Invalid client authorization")
-                    return
-                try:
-                    form = parse_qs(body.decode(), strict_parsing=True)
-                except ValueError:
-                    self.send_error(400, "Invalid OAuth form")
-                    return
-                if (
-                    self.headers.get("Content-Type")
-                    != "application/x-www-form-urlencoded"
-                    or form != expected_form
-                ):
-                    self.send_error(400, "Invalid OAuth form")
-                    return
-                payload = (
-                    access_payload
-                    if token_status == 200
-                    else b'{"error":"invalid_client"}'
-                )
-                self.send_payload(token_status, payload)
-
-            def do_GET(self) -> None:
-                """Receive a resource request through the real connection."""
-                self.respond_resource(self.record_request())
-
-        host = "127.0.0.1"
-        with ThreadingHTTPServer((host, 0), Handler) as server:
-            thread = Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                base_url = f"http://{host}:{server.server_port}"
-                connection = m.OracleOic.OICConnectionConfig(base_url=base_url)
-                auth = m.OracleOic.OICAuthConfig(
-                    oauth_client_id=auth_config.oauth_client_id,
-                    oauth_client_secret=auth_config.oauth_client_secret,
-                    oauth_token_url=f"{base_url}/oauth/token",
-                    oauth_client_aud=None,
-                    oauth_scope=scope,
-                )
-                with FlextOracleOicClient(
-                    connection_config=connection,
-                    auth_config=auth,
-                ) as client:
-                    result = client.make_request(
-                        method,
-                        "/probe",
-                        json=expected_data if method == "POST" else None,
-                    )
-            finally:
-                server.shutdown()
-                thread.join()
-
-        if token_status != 200:
+        if token_status != c.OracleOic.API.HTTP_STATUS_OK:
             tm.ok(result.failure)
             tm.that(result.error, has=f"OAuth HTTP error: {token_status}")
-        elif resource_status != 200:
+        elif resource_status != c.OracleOic.API.HTTP_STATUS_OK:
             tm.ok(result.failure)
             tm.that(result.error, has=f"OIC HTTP error: {resource_status}")
         else:
             tm.that(tm.ok(result), eq=expected_data)
         expected_paths = [("POST", "/oauth/token")]
-        if token_status == 200:
+        if token_status == c.OracleOic.API.HTTP_STATUS_OK:
             expected_paths.append((
                 method,
                 f"/ic/api/{connection.api_version}/probe",
@@ -313,7 +229,7 @@ class TestsFlextOracleOicExtClient:
             parse_qs(seen[0][4].decode(), strict_parsing=True),
             eq=expected_form,
         )
-        if token_status == 200:
+        if token_status == c.OracleOic.API.HTTP_STATUS_OK:
             tm.that(seen[1][2], eq=f"Bearer {access_value}")
             tm.that(seen[1][3], eq="application/json")
             if method == "POST":
