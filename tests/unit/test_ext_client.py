@@ -8,6 +8,9 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 
 from flext_oracle_oic import FlextOracleOicClient
 from tests import c, m, p, t, tm, u
@@ -150,3 +153,76 @@ class TestsFlextOracleOicExtClient:
             pass
         with client:
             pass
+
+    @staticmethod
+    def test_authenticated_request_sends_headers_through_native_http(
+        auth_config: p.OracleOic.OICAuthConfig,
+    ) -> None:
+        """The public client sends OAuth and resource headers over real HTTP."""
+        seen: list[tuple[str, str, str | None]] = []
+        access_value = c.Tests.GENERIC_SECRET
+        access_payload = json.dumps({"access_token": access_value}).encode()
+        response_payload = b'{"received":"ok"}'
+
+        class Handler(BaseHTTPRequestHandler):
+            """Observe the public client's token and resource requests."""
+
+            def do_POST(self) -> None:
+                """Return the local token response through native HTTP."""
+                seen.append((
+                    self.command,
+                    self.path,
+                    self.headers.get("Authorization"),
+                ))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(access_payload)))
+                self.end_headers()
+                self.wfile.write(access_payload)
+
+            def do_GET(self) -> None:
+                """Record resource authentication and return its response."""
+                seen.append((
+                    self.command,
+                    self.path,
+                    self.headers.get("Authorization"),
+                ))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(response_payload)))
+                self.end_headers()
+                self.wfile.write(response_payload)
+
+        host = "127.0.0.1"
+        with ThreadingHTTPServer((host, 0), Handler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base_url = f"http://{host}:{server.server_port}"
+                connection = m.OracleOic.OICConnectionConfig(base_url=base_url)
+                auth = m.OracleOic.OICAuthConfig.model_validate({
+                    **auth_config.model_dump(),
+                    "oauth_token_url": f"{base_url}/oauth/token",
+                })
+                with FlextOracleOicClient(
+                    connection_config=connection,
+                    auth_config=auth,
+                ) as client:
+                    expected_basic = f"Basic {client.encode_client_credentials()}"
+                    result = client.make_request("GET", "/probe")
+            finally:
+                server.shutdown()
+                thread.join()
+
+        tm.that(tm.ok(result), eq={"received": "ok"})
+        tm.that(
+            seen,
+            eq=[
+                ("POST", "/oauth/token", expected_basic),
+                (
+                    "GET",
+                    f"/ic/api/{connection.api_version}/probe",
+                    f"Bearer {access_value}",
+                ),
+            ],
+        )

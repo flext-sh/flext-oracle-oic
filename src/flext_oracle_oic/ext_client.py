@@ -426,12 +426,14 @@ class FlextOracleOicClient:
                 f"/ic/api/{self.connection_config.api_version}"
             )
             api_config = FlextApiSettings.model_validate({
-                "base_url": base_url,
-                "timeout": self.connection_config.request_timeout,
-                "headers": {
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
+                "Api": {
+                    "base_url": base_url,
+                    "timeout": self.connection_config.request_timeout,
+                    "default_headers": {
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
                 },
             })
             client = FlextApi(runtime_settings=api_config)
@@ -579,7 +581,7 @@ class FlextOracleOicClient:
         """
         headers, data = request_data
         api_config = FlextApiSettings.model_validate({
-            "base_url": self.auth_config.oauth_token_url,
+            "Api": {"base_url": self.auth_config.oauth_token_url},
         })
         api_client = FlextApi(runtime_settings=api_config)
         oauth_data: t.JsonDict = {
