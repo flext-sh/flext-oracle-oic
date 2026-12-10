@@ -20,7 +20,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from flext_auth import m
-from flext_core import FlextSettings
+from flext_core import SettingsConfigDict, FlextSettings
 
 from flext_oracle_oic._constants.base import FlextOracleOicConstantsBase
 
@@ -28,7 +28,7 @@ from flext_oracle_oic._constants.base import FlextOracleOicConstantsBase
 class FlextOracleOicSettings(FlextSettings):
     """Oracle OIC settings; all project fields under ``settings.OracleOic.*``."""
 
-    model_config = m.SettingsConfigDict(
+    model_config = SettingsConfigDict(
         env_prefix="FLEXT_ORACLE_OIC_",
         env_nested_delimiter="__",
         extra="ignore",
