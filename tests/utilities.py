@@ -65,6 +65,73 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 return False
             return True
 
+        class OicResourceHandler(BaseHTTPRequestHandler):
+            """Serve authenticated OIC resources over a loopback connection."""
+
+            bearer: str
+            resource_status: int
+            payload_data: t.JsonMapping
+
+            def send_payload(
+                self,
+                status: int,
+                payload: bytes,
+                content_type: str = "application/json",
+            ) -> None:
+                """Write a response through the local HTTP connection.
+
+                Args:
+                    status: HTTP response status.
+                    payload: Exact bytes returned to the client.
+                    content_type: Media type of the returned bytes.
+
+                """
+                self.send_response(status)
+                if status == HTTPStatus.NO_CONTENT:
+                    self.end_headers()
+                    return
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def respond_resource(self, body: bytes) -> None:
+                """Require Bearer authentication and preserve JSON value types.
+
+                Args:
+                    body: Exact request bytes received by the peer.
+
+                """
+                if self.headers.get("Authorization") != f"Bearer {self.bearer}":
+                    self.send_error(401, "Invalid resource authorization")
+                    return
+                if self.command in {"POST", "PUT"} and (
+                    self.headers.get("Content-Type") != "application/json"
+                    or u.json_mapping_adapter().validate_json(body) != self.payload_data
+                ):
+                    self.send_error(400, "Invalid resource JSON")
+                    return
+                resource_status = self.resource_status
+                if resource_status == HTTPStatus.FORBIDDEN:
+                    self.send_payload(resource_status, b'{"error":"forbidden"}')
+                elif self.path.endswith("/invalid-json"):
+                    self.send_payload(resource_status, b"{")
+                elif self.path.endswith("/binary"):
+                    self.send_payload(
+                        resource_status,
+                        b"\xff",
+                        "application/octet-stream",
+                    )
+                elif self.path.endswith("/disconnect"):
+                    self.close_connection = True
+                elif self.command in {"POST", "PUT"}:
+                    self.send_payload(resource_status, body)
+                else:
+                    self.send_payload(
+                        resource_status,
+                        json.dumps(self.payload_data).encode(),
+                    )
+
         @staticmethod
         @contextmanager
         def oic_http_server(
@@ -87,16 +154,19 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 The loopback base URL and access token issued by this peer.
 
             """
-            token_status, resource_status = status_codes
+            token_status = status_codes[0]
             access_value = secrets.token_urlsafe()
             access_payload = json.dumps({
                 "access_token": access_value,
                 "token_type": "Bearer",
             }).encode()
-            response_payload = json.dumps(expected_data).encode()
 
-            class Handler(BaseHTTPRequestHandler):
+            class Handler(u.Tests.OicResourceHandler):
                 """Validate OAuth forms and observe authenticated resource requests."""
+
+                bearer = access_value
+                resource_status = status_codes[1]
+                payload_data = expected_data
 
                 def record_request(self) -> bytes:
                     """Read and retain the request bytes actually received.
@@ -115,62 +185,6 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                         body,
                     ))
                     return body
-
-                def send_payload(
-                    self,
-                    status: int,
-                    payload: bytes,
-                    content_type: str = "application/json",
-                ) -> None:
-                    """Write a response through the local HTTP connection.
-
-                    Args:
-                        status: HTTP response status.
-                        payload: Exact bytes returned to the client.
-                        content_type: Media type of the returned bytes.
-
-                    """
-                    self.send_response(status)
-                    if status == HTTPStatus.NO_CONTENT:
-                        self.end_headers()
-                        return
-                    self.send_header("Content-Type", content_type)
-                    self.send_header("Content-Length", str(len(payload)))
-                    self.end_headers()
-                    self.wfile.write(payload)
-
-                def respond_resource(self, body: bytes) -> None:
-                    """Require Bearer authentication and preserve JSON value types.
-
-                    Args:
-                        body: Exact request bytes received by the peer.
-
-                    """
-                    if self.headers.get("Authorization") != f"Bearer {access_value}":
-                        self.send_error(401, "Invalid resource authorization")
-                        return
-                    if self.command in {"POST", "PUT"} and (
-                        self.headers.get("Content-Type") != "application/json"
-                        or u.json_mapping_adapter().validate_json(body) != expected_data
-                    ):
-                        self.send_error(400, "Invalid resource JSON")
-                        return
-                    if resource_status == HTTPStatus.FORBIDDEN:
-                        self.send_payload(resource_status, b'{"error":"forbidden"}')
-                    elif self.path.endswith("/invalid-json"):
-                        self.send_payload(resource_status, b"{")
-                    elif self.path.endswith("/binary"):
-                        self.send_payload(
-                            resource_status,
-                            b"\xff",
-                            "application/octet-stream",
-                        )
-                    elif self.path.endswith("/disconnect"):
-                        self.close_connection = True
-                    elif self.command in {"POST", "PUT"}:
-                        self.send_payload(resource_status, body)
-                    else:
-                        self.send_payload(resource_status, response_payload)
 
                 def do_POST(self) -> None:
                     """Validate the token form or receive a resource JSON request."""

@@ -483,8 +483,8 @@ class FlextOracleOicClient:
             self.logger.exception(error_msg)
             return r[p.Api.HttpResponse].fail(error_msg, exception=exc)
 
+    @staticmethod
     def _run_api_request(
-        self,
         client: FlextApi,
         method: str,
         endpoint: str,
