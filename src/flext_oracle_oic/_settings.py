@@ -17,10 +17,12 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+from pydantic_settings import SettingsConfigDict
+
 from typing import Annotated
 
 from flext_auth import m
-from flext_core import SettingsConfigDict, FlextSettings
+from flext_core import u, FlextSettings
 
 from flext_oracle_oic._constants.base import FlextOracleOicConstantsBase
 
