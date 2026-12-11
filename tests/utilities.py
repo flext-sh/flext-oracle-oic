@@ -68,6 +68,13 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
         class OicResourceHandler(BaseHTTPRequestHandler):
             """Serve authenticated OIC resources over a loopback connection."""
 
+            basic_header: str
+            token_form: Mapping[str, Sequence[str]]
+            token_status: int
+            token_payload: bytes
+            requests_seen: MutableSequence[
+                tuple[str, str, str | None, str | None, bytes]
+            ]
             bearer: str
             resource_status: int
             payload_data: t.JsonMapping
@@ -132,6 +139,53 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                         json.dumps(self.payload_data).encode(),
                     )
 
+            def record_request(self) -> bytes:
+                """Read and retain the request bytes actually received.
+
+                Returns:
+                    Exact body bytes read from the request.
+
+                """
+                length = self.headers.get("Content-Length")
+                body = self.rfile.read(int(length)) if length is not None else b""
+                self.requests_seen.append((
+                    self.command,
+                    self.path,
+                    self.headers.get("Authorization"),
+                    self.headers.get("Content-Type"),
+                    body,
+                ))
+                return body
+
+            def do_POST(self) -> None:
+                """Validate the token form or receive a resource JSON request."""
+                body = self.record_request()
+                if self.path != "/oauth/token":
+                    self.respond_resource(body)
+                    return
+                if not u.Tests.accept_oauth_form(
+                    self, body, self.basic_header, self.token_form
+                ):
+                    return
+                payload = (
+                    self.token_payload
+                    if self.token_status == HTTPStatus.OK
+                    else b'{"error":"invalid_client"}'
+                )
+                self.send_payload(self.token_status, payload)
+
+            def do_GET(self) -> None:
+                """Receive a resource request through the real connection."""
+                self.respond_resource(self.record_request())
+
+            def do_PUT(self) -> None:
+                """Receive a resource update on the real connection."""
+                self.respond_resource(self.record_request())
+
+            def do_DELETE(self) -> None:
+                """Receive a deletion and return its status without content."""
+                self.respond_resource(self.record_request())
+
         @staticmethod
         @contextmanager
         def oic_http_server(
@@ -154,7 +208,6 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 The loopback base URL and access token issued by this peer.
 
             """
-            token_status = status_codes[0]
             access_value = secrets.token_urlsafe()
             access_payload = json.dumps({
                 "access_token": access_value,
@@ -164,56 +217,14 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
             class Handler(u.Tests.OicResourceHandler):
                 """Validate OAuth forms and observe authenticated resource requests."""
 
+                basic_header = expected_basic
+                token_form = expected_form
+                token_status = status_codes[0]
+                token_payload = access_payload
+                requests_seen = seen
                 bearer = access_value
                 resource_status = status_codes[1]
                 payload_data = expected_data
-
-                def record_request(self) -> bytes:
-                    """Read and retain the request bytes actually received.
-
-                    Returns:
-                        Exact body bytes read from the request.
-
-                    """
-                    length = self.headers.get("Content-Length")
-                    body = self.rfile.read(int(length)) if length is not None else b""
-                    seen.append((
-                        self.command,
-                        self.path,
-                        self.headers.get("Authorization"),
-                        self.headers.get("Content-Type"),
-                        body,
-                    ))
-                    return body
-
-                def do_POST(self) -> None:
-                    """Validate the token form or receive a resource JSON request."""
-                    body = self.record_request()
-                    if self.path != "/oauth/token":
-                        self.respond_resource(body)
-                        return
-                    if not u.Tests.accept_oauth_form(
-                        self, body, expected_basic, expected_form
-                    ):
-                        return
-                    payload = (
-                        access_payload
-                        if token_status == HTTPStatus.OK
-                        else b'{"error":"invalid_client"}'
-                    )
-                    self.send_payload(token_status, payload)
-
-                def do_GET(self) -> None:
-                    """Receive a resource request through the real connection."""
-                    self.respond_resource(self.record_request())
-
-                def do_PUT(self) -> None:
-                    """Receive a resource update on the real connection."""
-                    self.respond_resource(self.record_request())
-
-                def do_DELETE(self) -> None:
-                    """Receive a deletion and return its status without content."""
-                    self.respond_resource(self.record_request())
 
             host = "127.0.0.1"
             with ThreadingHTTPServer((host, 0), Handler) as server:
