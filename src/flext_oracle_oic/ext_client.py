@@ -541,11 +541,11 @@ class FlextOracleOicClient:
         if response_result.failure:
             return r[t.JsonValue].fail_op("Request", response_result.error)
         response = response_result.value
-        observed = getattr(response, "body", str(response))
+        raw_body = getattr(response, "body", str(response))
         body: t.JsonValue = (
-            observed.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
-            if isinstance(observed, bytes)
-            else observed
+            raw_body.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
+            if isinstance(raw_body, bytes)
+            else raw_body
         )
         return r[t.JsonValue].ok(body)
 
@@ -596,11 +596,11 @@ class FlextOracleOicClient:
         response = response_result.value
         if response.status_code >= c.OracleOic.API.HTTP_ERROR_STATUS_THRESHOLD:
             return r[t.JsonValue].fail(f"OAuth HTTP error: {response.status_code}")
-        observed = getattr(response, "body", str(response))
+        raw_body = getattr(response, "body", str(response))
         body: t.JsonValue = (
-            observed.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
-            if isinstance(observed, bytes)
-            else observed
+            raw_body.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
+            if isinstance(raw_body, bytes)
+            else raw_body
         )
         return r[t.JsonValue].ok(body)
 
