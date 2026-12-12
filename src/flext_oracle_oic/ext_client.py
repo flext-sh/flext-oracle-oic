@@ -541,7 +541,12 @@ class FlextOracleOicClient:
         if response_result.failure:
             return r[t.JsonValue].fail_op("Request", response_result.error)
         response = response_result.value
-        body: t.JsonValue = getattr(response, "body", str(response))
+        observed = getattr(response, "body", str(response))
+        body: t.JsonValue = (
+            observed.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
+            if isinstance(observed, bytes)
+            else observed
+        )
         return r[t.JsonValue].ok(body)
 
     def _execute_token_request(
@@ -591,7 +596,12 @@ class FlextOracleOicClient:
         response = response_result.value
         if response.status_code >= c.OracleOic.API.HTTP_ERROR_STATUS_THRESHOLD:
             return r[t.JsonValue].fail(f"OAuth HTTP error: {response.status_code}")
-        body: t.JsonValue = getattr(response, "body", str(response))
+        observed = getattr(response, "body", str(response))
+        body: t.JsonValue = (
+            observed.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
+            if isinstance(observed, bytes)
+            else observed
+        )
         return r[t.JsonValue].ok(body)
 
     def _parse_api_response(self, response: t.JsonValue) -> p.Result[t.JsonMapping]:
