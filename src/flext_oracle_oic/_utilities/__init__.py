@@ -22,27 +22,17 @@ if TYPE_CHECKING:
     from flext_oracle_oic._utilities.oracle_oic import FlextOracleOicUtilitiesOracleOic
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextOracleOicUtilitiesAuthenticationValidation": ".authentication_validation",
+    "FlextOracleOicUtilitiesConnectionValidation": ".connection_validation",
+    "FlextOracleOicUtilitiesMonitoring": ".monitoring",
+    "FlextOracleOicUtilitiesOracleOic": ".oracle_oic",
+}
+__all__ = (
     "FlextOracleOicUtilitiesAuthenticationValidation",
     "FlextOracleOicUtilitiesConnectionValidation",
     "FlextOracleOicUtilitiesMonitoring",
     "FlextOracleOicUtilitiesOracleOic",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextOracleOicUtilitiesAuthenticationValidation": ".authentication_validation",
-        "FlextOracleOicUtilitiesConnectionValidation": ".connection_validation",
-        "FlextOracleOicUtilitiesMonitoring": ".monitoring",
-        "FlextOracleOicUtilitiesOracleOic": ".oracle_oic",
-    },
-    public_exports=__all__,
-    deferred_members=(
-        "FlextOracleOicUtilitiesAuthenticationValidation",
-        "FlextOracleOicUtilitiesConnectionValidation",
-        "FlextOracleOicUtilitiesMonitoring",
-        "FlextOracleOicUtilitiesOracleOic",
-    ),
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)
