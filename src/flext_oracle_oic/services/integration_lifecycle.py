@@ -25,35 +25,7 @@ class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
             Result indicating success or failure.
 
         """
-        try:
-            return self._activate_integration(integration_id)
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to activate integration %s", integration_id)
-            return r[bool].fail_op("Integration activation", e)
-
-    def _activate_integration(self, integration_id: str) -> p.Result[bool]:
-        """Activate an Oracle OIC integration without exception translation.
-
-        Args:
-            integration_id: Identifier of the integration to activate.
-
-        Returns:
-            Result holding ``True`` when the activation request succeeds.
-
-        """
-        client_result = self._get_client()
-        if client_result.failure:
-            error_msg = client_result.error or "Client initialization failed"
-            return r[bool].fail(error_msg)
-        client = client_result.value
-        activate_result = client.make_request(
-            "POST",
-            f"/integrations/{integration_id}/activate",
-        )
-        if activate_result.failure:
-            error_msg = activate_result.error or "Failed to activate integration"
-            return r[bool].fail(error_msg)
-        return r[bool].ok(value=True)
+        return self._integration_action(integration_id, "activate", "activation")
 
     def deactivate_integration(self, integration_id: str) -> p.Result[bool]:
         """Deactivate an Oracle OIC integration.
@@ -65,33 +37,39 @@ class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
             Result indicating success or failure.
 
         """
-        try:
-            return self._deactivate_integration(integration_id)
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to deactivate integration %s", integration_id)
-            return r[bool].fail_op("Integration deactivation", e)
+        return self._integration_action(integration_id, "deactivate", "deactivation")
 
-    def _deactivate_integration(self, integration_id: str) -> p.Result[bool]:
-        """Deactivate an Oracle OIC integration without exception translation.
+    def _integration_action(
+        self,
+        integration_id: str,
+        action: str,
+        operation: str,
+    ) -> p.Result[bool]:
+        """POST one lifecycle action for an integration, translating network errors.
 
         Args:
-            integration_id: Identifier of the integration to deactivate.
+            integration_id: Identifier of the integration.
+            action: Lifecycle endpoint suffix (``activate`` or ``deactivate``).
+            operation: Operation noun used in the failure report.
 
         Returns:
-            Result holding ``True`` when the deactivation request succeeds.
+            Result holding ``True`` when the action request succeeds.
 
         """
-        client_result = self._get_client()
-        if client_result.failure:
-            error_msg = client_result.error or "Client initialization failed"
-            return r[bool].fail(error_msg)
-        client = client_result.value
-        deactivate_result = client.make_request(
-            "POST",
-            f"/integrations/{integration_id}/deactivate",
-        )
-        if deactivate_result.failure:
-            error_msg = deactivate_result.error or "Failed to deactivate integration"
+        try:
+            client_result = self._get_client()
+            if client_result.failure:
+                error_msg = client_result.error or "Client initialization failed"
+                return r[bool].fail(error_msg)
+            action_result = client_result.value.make_request(
+                "POST",
+                f"/integrations/{integration_id}/{action}",
+            )
+        except c.EXC_NETWORK_TYPE as e:
+            self.logger.exception("Failed to %s integration %s", action, integration_id)
+            return r[bool].fail_op(f"Integration {operation}", e)
+        if action_result.failure:
+            error_msg = action_result.error or f"Failed to {action} integration"
             return r[bool].fail(error_msg)
         return r[bool].ok(value=True)
 
