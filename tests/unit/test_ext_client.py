@@ -8,9 +8,10 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
+from http import HTTPStatus
+from urllib.parse import parse_qs
 
-from flext_oracle_oic import FlextOracleOicClient
-from tests import c, m, p, t, tm, u
+from tests import FlextOracleOicClient, c, m, p, t, tm, u
 
 # Named (not literal, and named without "token"/"secret") so ruff's flake8-bandit
 # heuristics do not fire: S106 flags a string literal passed to an
@@ -150,3 +151,109 @@ class TestsFlextOracleOicExtClient:
             pass
         with client:
             pass
+
+    @c.Tests.MARK.parametrize(
+        ("method", "token_status", "resource_status", "endpoint"),
+        [
+            ("GET", 200, 200, "/probe"),
+            ("POST", 200, 200, "/probe"),
+            ("PUT", 200, 200, "/probe"),
+            ("DELETE", 200, 204, "/probe"),
+            ("GET", 401, 200, "/probe"),
+            ("GET", 200, 403, "/probe"),
+            ("GET", 200, 200, "/invalid-json"),
+            ("GET", 200, 200, "/binary"),
+            ("GET", 200, 200, "/disconnect"),
+        ],
+    )
+    @staticmethod
+    def test_authenticated_request_sends_headers_through_native_http(
+        auth_config: p.OracleOic.OICAuthConfig,
+        method: str,
+        token_status: int,
+        resource_status: int,
+        endpoint: str,
+    ) -> None:
+        """Observe OAuth forms, authentication and JSON values on real HTTP."""
+        seen: list[tuple[str, str, str | None, str | None, bytes]] = []
+        scope = "urn:opc:resource:consumer:custom catalog+read/a=b&c"
+        expected_form = {"grant_type": ["client_credentials"], "scope": [scope]}
+        credentials = (
+            f"{auth_config.oauth_client_id}:"
+            f"{auth_config.oauth_client_secret.get_secret_value()}"
+        )
+        expected_basic = f"Basic {base64.b64encode(credentials.encode()).decode()}"
+        expected_data: t.JsonMapping = {
+            "received": "ok",
+            "count": 2,
+            "enabled": True,
+            "nested": {"items": [1, None, "value"]},
+        }
+        with (
+            u.Tests.oic_http_server(
+                expected_basic,
+                expected_form,
+                expected_data,
+                (token_status, resource_status),
+                seen,
+            ) as (base_url, access_value),
+            FlextOracleOicClient(
+                connection_config=m.OracleOic.OICConnectionConfig(base_url=base_url),
+                auth_config=m.OracleOic.OICAuthConfig(
+                    oauth_client_id=auth_config.oauth_client_id,
+                    oauth_client_secret=auth_config.oauth_client_secret,
+                    oauth_token_url=f"{base_url}/oauth/token",
+                    oauth_client_aud=None,
+                    oauth_scope=scope,
+                ),
+            ) as client,
+        ):
+            result = client.make_request(
+                method,
+                endpoint,
+                json=expected_data if method in {"POST", "PUT"} else None,
+            )
+
+        tm.that(len(seen), eq=2 if token_status == HTTPStatus.OK else 1)
+        tm.that(seen[0][:2], eq=("POST", "/oauth/token"))
+        tm.that(seen[0][2], eq=expected_basic)
+        tm.that(seen[0][3], eq="application/x-www-form-urlencoded")
+        tm.that(
+            parse_qs(seen[0][4].decode(), strict_parsing=True),
+            eq=expected_form,
+        )
+        if token_status != HTTPStatus.OK:
+            tm.fail(result, has=f"OAuth HTTP error: {token_status}")
+            return
+
+        tm.that(
+            seen[1][:2],
+            eq=(method, f"/ic/api/{c.OracleOic.DEFAULT_API_VERSION}{endpoint}"),
+        )
+        tm.that(seen[1][2], eq=f"Bearer {access_value}")
+        tm.that(seen[1][3], eq="application/json")
+        if method in {"POST", "PUT"}:
+            tm.that(
+                u.json_mapping_adapter().validate_json(seen[1][4]),
+                eq=expected_data,
+            )
+        if resource_status == HTTPStatus.NO_CONTENT:
+            tm.that(tm.ok(result), eq={"raw_content": ""})
+        elif resource_status != HTTPStatus.OK:
+            tm.fail(result, has=f"OIC HTTP error: {resource_status}")
+        elif endpoint == "/invalid-json":
+            tm.fail(result, has="JSON deserialization")
+            tm.that(
+                tm.instance(result.exception, c.ValidationError).errors()[0]["type"],
+                eq="json_invalid",
+            )
+        elif endpoint == "/binary":
+            tm.fail(result, has="Expected an OIC object or text response")
+        elif endpoint == "/disconnect":
+            tm.ok(result.failure)
+            tm.that(
+                tm.instance(result.exception, u.Api.HttpxHTTPError).__traceback__,
+                none=False,
+            )
+        else:
+            tm.that(tm.ok(result), eq=expected_data)
