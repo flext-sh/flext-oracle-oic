@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Mapping, MutableSequence, Sequence
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Self
+from urllib.parse import urlencode
 
 from flext_api import FlextApi, FlextApiSettings
 
@@ -302,7 +304,7 @@ class FlextOracleOicClient:
             request_kwargs: Optional transport kwargs passed to the API facade.
 
         Returns:
-            Result wrapping the parsed OIC response payload.
+            Result wrapping the parsed OIC response payload or an HTTP failure.
 
         """
         # Why: annotate explicitly so pyrefly binds the flat_map generic to
@@ -345,7 +347,7 @@ class FlextOracleOicClient:
         except c.EXC_NETWORK_TYPE as exc:
             error_msg = f"OIC pagination failed: {exc}"
             self.logger.exception(error_msg)
-            return r[Sequence[t.JsonMapping]].fail(error_msg)
+            return r[Sequence[t.JsonMapping]].fail(error_msg, exception=exc)
 
     def _paginate_request(
         self,
@@ -426,12 +428,14 @@ class FlextOracleOicClient:
                 f"/ic/api/{self.connection_config.api_version}"
             )
             api_config = FlextApiSettings.model_validate({
-                "base_url": base_url,
-                "timeout": self.connection_config.request_timeout,
-                "headers": {
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
+                "Api": {
+                    "base_url": base_url,
+                    "timeout": self.connection_config.request_timeout,
+                    "default_headers": {
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
                 },
             })
             client = FlextApi(runtime_settings=api_config)
@@ -440,7 +444,7 @@ class FlextOracleOicClient:
         except c.EXC_NETWORK_TYPE as exc:
             error_msg = f"Failed to create authenticated client: {exc}"
             self.logger.exception(error_msg)
-            return r[FlextApi].fail(error_msg)
+            return r[FlextApi].fail(error_msg, exception=exc)
 
     def _create_authenticated_client(self) -> p.Result[FlextApi]:
         """Create a new authenticated API client.
@@ -458,7 +462,7 @@ class FlextOracleOicClient:
         endpoint: str,
         json: t.JsonMapping | None,
         request_kwargs: t.Api.RequestKwargs | None = None,
-    ) -> p.Result[t.JsonValue]:
+    ) -> p.Result[p.Api.HttpResponse]:
         """Execute the actual API request, translating network exceptions.
 
         Args:
@@ -469,7 +473,7 @@ class FlextOracleOicClient:
             request_kwargs: Optional transport kwargs passed to the API facade.
 
         Returns:
-            Result wrapping the raw response body value.
+            Result wrapping the HTTP response returned by the API client.
 
         """
         try:
@@ -477,39 +481,31 @@ class FlextOracleOicClient:
         except c.EXC_NETWORK_TYPE as exc:
             error_msg = f"OIC API request failed: {exc}"
             self.logger.exception(error_msg)
-            return r[t.JsonValue].fail(error_msg)
+            return r[p.Api.HttpResponse].fail(error_msg, exception=exc)
 
+    @staticmethod
     def _run_api_request(
-        self,
         client: FlextApi,
         method: str,
         endpoint: str,
         json: t.JsonMapping | None,
         request_kwargs: t.Api.RequestKwargs | None = None,
-    ) -> p.Result[t.JsonValue]:
+    ) -> p.Result[p.Api.HttpResponse]:
         """Execute the API request without exception translation.
 
         Args:
             client: flext-api client used to perform the request.
             method: HTTP method name; unsupported names yield a failure result.
             endpoint: Endpoint path relative to the OIC base URL.
-            json: Optional JSON payload converted to a string-valued form body.
+            json: Optional JSON object, retaining its original value types.
             request_kwargs: Optional transport kwargs passed to the API facade.
 
         Returns:
-            Result wrapping the raw response body value.
+            Result wrapping the HTTP response returned by the API client.
 
         """
-        api_data: t.JsonDict | None = None
-        if json is not None:
-            api_data = {
-                key: str(self._to_api_payload(value)) for key, value in json.items()
-            }
-        base_url = (
-            f"{self.connection_config.base_url.rstrip('/')}"
-            f"/ic/api/{self.connection_config.api_version}"
-        )
-        full_url = f"{base_url}/{endpoint.lstrip('/')}"
+        api_data: t.JsonDict | None = dict(json) if json is not None else None
+        full_url = f"{client.settings.Api.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
         if method.upper() == c.Api.Method.GET.value:
             response_result = client.get(
                 full_url,
@@ -537,29 +533,20 @@ class FlextOracleOicClient:
                 request_kwargs=request_kwargs,
             )
         else:
-            return r[t.JsonValue].fail(f"Unsupported HTTP method: {method}")
-        if response_result.failure:
-            return r[t.JsonValue].fail_op("Request", response_result.error)
-        response = response_result.value
-        raw_body = getattr(response, "body", str(response))
-        body: t.JsonValue = (
-            raw_body.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
-            if isinstance(raw_body, bytes)
-            else raw_body
-        )
-        return r[t.JsonValue].ok(body)
+            return r[p.Api.HttpResponse].fail(f"Unsupported HTTP method: {method}")
+        return response_result.map_error(lambda error: f"Request failed: {error}")
 
     def _execute_token_request(
         self,
         request_data: tuple[Mapping[str, str], Mapping[str, str]],
-    ) -> p.Result[t.JsonValue]:
+    ) -> p.Result[p.Api.HttpResponse]:
         """Execute the OAuth token request, translating network exceptions.
 
         Args:
             request_data: Tuple of request headers and form data.
 
         Returns:
-            Result wrapping the raw token response body value.
+            Result wrapping the HTTP token response.
 
         """
         try:
@@ -567,129 +554,81 @@ class FlextOracleOicClient:
         except c.EXC_NETWORK_TYPE as exc:
             error_msg = f"OAuth token request failed: {exc}"
             self.logger.exception(error_msg)
-            return r[t.JsonValue].fail(error_msg)
+            return r[p.Api.HttpResponse].fail(error_msg, exception=exc)
 
     def _request_access_token(
         self,
         request_data: tuple[Mapping[str, str], Mapping[str, str]],
-    ) -> p.Result[t.JsonValue]:
+    ) -> p.Result[p.Api.HttpResponse]:
         """Execute the OAuth token request without exception translation.
 
         Args:
             request_data: Tuple of request headers and form data.
 
         Returns:
-            Result wrapping the raw token response body value.
+            Result wrapping the HTTP token response.
 
         """
         headers, data = request_data
         api_config = FlextApiSettings.model_validate({
-            "base_url": self.auth_config.oauth_token_url,
+            "Api": {"base_url": self.auth_config.oauth_token_url},
         })
         api_client = FlextApi(runtime_settings=api_config)
-        oauth_data: t.JsonDict = {
-            key: str(self._to_api_payload(value)) for key, value in data.items()
-        }
-        response_result = api_client.post("", data=oauth_data, headers=headers)
-        if response_result.failure:
-            return r[t.JsonValue].fail_op("OAuth request", response_result.error)
-        response = response_result.value
-        if response.status_code >= c.OracleOic.API.HTTP_ERROR_STATUS_THRESHOLD:
-            return r[t.JsonValue].fail(f"OAuth HTTP error: {response.status_code}")
-        raw_body = getattr(response, "body", str(response))
-        body: t.JsonValue = (
-            raw_body.decode(c.DEFAULT_ENCODING, errors="backslashreplace")
-            if isinstance(raw_body, bytes)
-            else raw_body
+        response_result = api_client.post(
+            self.auth_config.oauth_token_url,
+            data=urlencode(data).encode("ascii"),
+            headers=headers,
         )
-        return r[t.JsonValue].ok(body)
-
-    def _parse_api_response(self, response: t.JsonValue) -> p.Result[t.JsonMapping]:
-        """Parse the API response according to its content type.
-
-        Args:
-            response: Raw response value to parse.
-
-        Returns:
-            Result wrapping the parsed mapping.
-
-        """
-        try:
-            return self._parse_api_response_value(response)
-        except c.EXC_NETWORK_TYPE as exc:
-            error_msg = f"Failed to parse API response: {exc}"
-            self.logger.exception(error_msg)
-            return r[t.JsonMapping].fail(error_msg)
+        return response_result.map_error(
+            lambda error: f"OAuth request failed: {error}",
+        )
 
     @staticmethod
-    def _parse_api_response_value(
-        response: t.JsonValue,
+    def _parse_api_response(
+        response: p.Api.HttpResponse,
     ) -> p.Result[t.JsonMapping]:
-        """Parse the API response without exception translation.
+        """Extract an OIC mapping from the API client's decoded response.
 
         Args:
-            response: Raw response value to parse.
+            response: HTTP response with its already decoded body.
 
         Returns:
             Result wrapping the parsed mapping.
 
         """
-        headers: t.JsonMapping | None = getattr(response, "headers", None)
-        body: t.JsonValue | None = getattr(response, "body", None)
-        if not isinstance(headers, Mapping):
-            return r[t.JsonMapping].fail("Invalid response format")
-        content_type = str(headers.get("content-type", ""))
-        is_json = content_type.startswith("application/json")
-        if is_json and not isinstance(body, (str, Mapping)):
-            return r[t.JsonMapping].fail("Empty JSON response")
-        parsed_body: t.JsonMapping
-        if isinstance(body, str) and is_json:
-            parsed_body = u.json_mapping_adapter().validate_json(body)
-        elif isinstance(body, Mapping):
-            parsed_body = body
-        else:
-            parsed_body = {"raw_content": str(body) if body is not None else ""}
-        return r[t.JsonMapping].ok(parsed_body)
-
-    def _parse_token_response(self, response: t.JsonValue) -> p.Result[str]:
-        """Parse the access token from an OAuth response.
-
-        Args:
-            response: Raw token response value.
-
-        Returns:
-            Result wrapping the access token string.
-
-        """
-        try:
-            return self._parse_token_response_value(response)
-        except c.EXC_NETWORK_TYPE as exc:
-            error_msg = f"Failed to parse OAuth response: {exc}"
-            self.logger.exception(error_msg)
-            return r[str].fail(error_msg)
+        if response.error:
+            return r[t.JsonMapping].fail(f"OIC HTTP error: {response.status_code}")
+        if response.status_code == HTTPStatus.NO_CONTENT and not response.content:
+            return r[t.JsonMapping].ok({"raw_content": ""})
+        body = response.body
+        if isinstance(body, Mapping):
+            return r[t.JsonMapping].ok(body)
+        content_type = response.headers.get("content-type", "").lower()
+        if content_type.startswith((c.Api.ContentType.JSON.value, "application/vnd")):
+            return r[t.JsonMapping].fail("JSON response must be an object")
+        if isinstance(body, str):
+            return r[t.JsonMapping].ok({"raw_content": body})
+        return r[t.JsonMapping].fail("Expected an OIC object or text response")
 
     @staticmethod
-    def _parse_token_response_value(response: t.JsonValue) -> p.Result[str]:
-        """Parse the access token without exception translation.
+    def _parse_token_response(response: p.Api.HttpResponse) -> p.Result[str]:
+        """Read the access token from the decoded OAuth response.
 
         Args:
-            response: Raw token response value.
+            response: HTTP token response with its already decoded body.
 
         Returns:
             Result wrapping the access token string.
 
         """
-        body_raw: t.JsonValue = getattr(response, "body", None)
-        if body_raw is None:
+        if response.error:
+            return r[str].fail(f"OAuth HTTP error: {response.status_code}")
+        body = response.body
+        if body is None:
             return r[str].fail("Invalid response format")
-        token_data: t.JsonMapping
-        if isinstance(body_raw, Mapping):
-            token_data = {k: body_raw[k] for k in body_raw}
-        elif isinstance(body_raw, str):
-            token_data = u.json_mapping_adapter().validate_json(body_raw)
-        else:
+        if not isinstance(body, Mapping):
             return r[str].fail("Empty or invalid OAuth response body")
-        access_token: t.JsonValue | None = token_data.get("access_token")
+        access_token = body.get("access_token")
         if isinstance(access_token, str) and access_token:
             return r[str].ok(access_token)
         return r[str].fail("No valid access token in response")
@@ -714,7 +653,10 @@ class FlextOracleOicClient:
         except c.EXC_NETWORK_TYPE as exc:
             error_msg = f"Failed to prepare OAuth request: {exc}"
             self.logger.exception(error_msg)
-            return r[tuple[Mapping[str, str], Mapping[str, str]]].fail(error_msg)
+            return r[tuple[Mapping[str, str], Mapping[str, str]]].fail(
+                error_msg,
+                exception=exc,
+            )
 
     def _store_and_return_token(self, token: str) -> str:
         """Store the access token on the client and return it.
@@ -729,29 +671,6 @@ class FlextOracleOicClient:
         self._access_token = token
         self.logger.info("OIC OAuth2 authentication successful")
         return token
-
-    def _to_api_payload(
-        self,
-        value: t.JsonValue | t.Scalar | Mapping[str, t.Scalar] | Sequence[t.Scalar],
-    ) -> t.JsonValue:
-        """Normalize a payload value into a JSON-compatible request body value.
-
-        Args:
-            value: Payload value to normalize.
-
-        Returns:
-            The normalized JSON-compatible value.
-
-        """
-        if isinstance(value, c.PRIMITIVES_TYPES) or value is None:
-            return value
-        if isinstance(value, Mapping):
-            return {key: self._to_api_payload(item) for key, item in value.items()}
-        match value:
-            case list() | tuple():
-                return [self._to_api_payload(item) for item in value]
-            case _:
-                return str(value)
 
 
 __all__: list[str] = ["FlextOracleOicClient"]
