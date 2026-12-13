@@ -163,7 +163,19 @@ class TestsFlextOracleOicExtension:
         tm.that(result.unwrap(), has="success_rate")
 
     @staticmethod
-    @c.Tests.MARK.parametrize(c.ContextScope.OPERATION, _CLIENT_OPERATIONS)
+    @c.Tests.MARK.parametrize(
+        c.ContextScope.OPERATION,
+        _CLIENT_OPERATIONS,
+        ids=[
+            "connect",
+            "list",
+            "execute",
+            "refresh",
+            "validate",
+            "activate",
+            "deactivate",
+        ],
+    )
     def test_client_operations_fail_when_credentials_incomplete(
         api: FlextOracleOicApi,
         operation: Callable[[FlextOracleOicApi], p.Result[None]],
