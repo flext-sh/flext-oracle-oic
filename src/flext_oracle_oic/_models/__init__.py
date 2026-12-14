@@ -23,8 +23,4 @@ install_lazy_exports(
     globals(),
     {"FlextOracleOicModelsConfig": ".config", "FlextOracleOicModelsDomain": ".domain"},
     public_exports=__all__,
-    deferred_members=(
-        "FlextOracleOicModelsConfig",
-        "FlextOracleOicModelsDomain",
-    ),
 )

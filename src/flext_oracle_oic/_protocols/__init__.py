@@ -32,8 +32,4 @@ install_lazy_exports(
         "FlextOracleOicProtocolsDomain": ".domain",
     },
     public_exports=__all__,
-    deferred_members=(
-        "FlextOracleOicProtocolsConfig",
-        "FlextOracleOicProtocolsDomain",
-    ),
 )

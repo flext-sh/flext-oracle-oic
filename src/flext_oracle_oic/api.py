@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Self, override
+from typing import TYPE_CHECKING, Self, override
 
 from flext_oracle_oic import FlextOracleOicSettings, p, r, t
 from flext_oracle_oic.services import FlextOracleOicService
@@ -44,12 +44,10 @@ class FlextOracleOicApi(FlextOracleOicService):
             settings: Oracle OIC configuration. If None, uses global instance.
 
         """
-        super().__init__()
-        self._oic_config: FlextOracleOicSettings = (
-            settings
-            if settings is not None
-            else FlextOracleOicSettings.model_validate({})
-        )
+        if settings is None:
+            settings = FlextOracleOicSettings.model_validate({})
+        super().__init__(oic_settings=settings)
+        self._oic_config: FlextOracleOicSettings = settings
         self._service = FlextOracleOicService(oic_settings=self._oic_config)
 
     def __aenter__(self) -> Self:
@@ -294,7 +292,23 @@ class FlextOracleOicApi(FlextOracleOicService):
         return self._service.validate_auth_token(token)
 
 
-oracle_oic: FlextOracleOicApi = FlextOracleOicApi.fetch_global()
-"""Process-wide Oracle OIC API facade singleton resolved from the global container."""
+if TYPE_CHECKING:
+    oracle_oic: FlextOracleOicApi
+
+
+def __getattr__(name: str) -> FlextOracleOicApi:
+    """Resolve the oracle_oic singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "oracle_oic":
+        return FlextOracleOicApi.fetch_global()
+    raise AttributeError(name)
+
 
 __all__: list[str] = ["FlextOracleOicApi", "oracle_oic"]

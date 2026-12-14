@@ -11,7 +11,7 @@ from typing import override
 from flext_tests import FlextTestsServiceBase
 
 from flext_oracle_oic import m, p
-from tests.settings import TestsFlextOracleOicSettings
+from tests import TestsFlextOracleOicSettings
 
 
 class TestsFlextOracleOicServiceBase(FlextTestsServiceBase):

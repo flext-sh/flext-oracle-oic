@@ -2,7 +2,7 @@
 
 Asserts observable public contract only: the facade alias, context payloads
 derived from settings, and the r[T] outcome of fallible operations. No private
-attribute access, no internal-collaborator spying, no network.
+attribute access, no internal-collaborator spying, no external network.
 
 Copyright (c) 2025 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -11,7 +11,9 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
+
+import flext_infra
 
 from flext_oracle_oic import FlextOracleOicApi, FlextOracleOicSettings, oracle_oic
 from tests import c, p, t, tm, u
@@ -35,7 +37,7 @@ _CLIENT_OPERATIONS: Sequence[Callable[[FlextOracleOicApi], p.Result[None]]] = [
 class TestsFlextOracleOicExtension:
     """Public-contract tests for the Oracle OIC API facade."""
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def settings() -> FlextOracleOicSettings:
         """Deterministic in-memory settings with distinctive values.
@@ -48,11 +50,12 @@ class TestsFlextOracleOicExtension:
             "OracleOic": {
                 "base_url": "https://custom.example.com",
                 "oauth_client_id": "client-abc",
+                "oauth_client_secret": "",
                 "oauth_scope": "urn:opc:idm:__myscopes__",
             },
         })
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def api(
         settings: FlextOracleOicSettings,
@@ -64,6 +67,28 @@ class TestsFlextOracleOicExtension:
 
         """
         return FlextOracleOicApi(settings)
+
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @staticmethod
+    def monitoring_api(
+        settings: FlextOracleOicSettings,
+    ) -> Generator[FlextOracleOicApi]:
+        """Keep monitoring active against the isolated loopback peer.
+
+        Yields:
+            The facade with its monitoring endpoint bound to the local server.
+
+        """
+        with u.Tests.oic_http_server("", {}, {}, (200, 200), []) as (base_url, _):
+            yield FlextOracleOicApi(
+                settings.model_copy(
+                    update={
+                        "OracleOic": settings.OracleOic.model_copy(
+                            update={"base_url": base_url, "enable_monitoring": True},
+                        ),
+                    },
+                ),
+            )
 
     @staticmethod
     def test_facade_singleton_is_the_shared_api_instance() -> None:
@@ -81,9 +106,11 @@ class TestsFlextOracleOicExtension:
     @staticmethod
     def test_facade_constructs_with_explicit_settings(
         api: FlextOracleOicApi,
+        settings: FlextOracleOicSettings,
     ) -> None:
         """Constructing with explicit settings yields a facade instance."""
         tm.that(api, is_=FlextOracleOicApi)
+        tm.that(api.settings is settings, truth=True)
 
     @staticmethod
     def test_connection_context_reports_success(api: FlextOracleOicApi) -> None:
@@ -125,7 +152,7 @@ class TestsFlextOracleOicExtension:
         tm.that(payload["verify_ssl"], eq=settings.OracleOic.verify_ssl)
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         ("key", "expected"),
         [
             ("base_url", "https://custom.example.com"),
@@ -144,26 +171,26 @@ class TestsFlextOracleOicExtension:
 
     @staticmethod
     def test_monitoring_health_status_returns_status_payload(
-        api: FlextOracleOicApi,
+        monitoring_api: FlextOracleOicApi,
     ) -> None:
         """Health status is a total operation returning a status mapping."""
-        result = api.fetch_health_status()
+        result = monitoring_api.fetch_health_status()
 
         tm.ok(result)
         tm.that(result.unwrap(), has="status")
 
     @staticmethod
     def test_performance_metrics_returns_metrics_payload(
-        api: FlextOracleOicApi,
+        monitoring_api: FlextOracleOicApi,
     ) -> None:
         """Performance metrics is a total operation returning a metrics mapping."""
-        result = api.fetch_performance_metrics()
+        result = monitoring_api.fetch_performance_metrics()
 
         tm.ok(result)
         tm.that(result.unwrap(), has="success_rate")
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         c.ContextScope.OPERATION,
         _CLIENT_OPERATIONS,
         ids=[
