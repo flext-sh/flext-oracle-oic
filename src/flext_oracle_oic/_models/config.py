@@ -11,7 +11,7 @@ from typing import Annotated, ClassVar
 
 from flext_core import m, p, t
 
-from flext_oracle_oic.config_models import FlextOracleOicModelsConfig as _ConfigModels
+from flext_oracle_oic import FlextOracleOicModelsConfig as _ConfigModels
 
 
 class FlextOracleOicModelsConfig(_ConfigModels):

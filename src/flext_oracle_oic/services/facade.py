@@ -12,13 +12,13 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from flext_oracle_oic import FlextOracleOicServiceBase
-from flext_oracle_oic.services.auth import FlextOracleOicAuth
-from flext_oracle_oic.services.integration_crud import FlextOracleOicIntegrationCrud
-from flext_oracle_oic.services.integration_lifecycle import (
+from flext_oracle_oic.services import (
+    FlextOracleOicAuth,
+    FlextOracleOicIntegrationCrud,
     FlextOracleOicIntegrationLifecycle,
+    FlextOracleOicMonitoring,
+    FlextOracleOicOrchestration,
 )
-from flext_oracle_oic.services.monitoring import FlextOracleOicMonitoring
-from flext_oracle_oic.services.orchestration import FlextOracleOicOrchestration
 
 
 class FlextOracleOicService(

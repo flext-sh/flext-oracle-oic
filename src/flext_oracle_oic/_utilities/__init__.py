@@ -39,10 +39,4 @@ install_lazy_exports(
         "FlextOracleOicUtilitiesOracleOic": ".oracle_oic",
     },
     public_exports=__all__,
-    deferred_members=(
-        "FlextOracleOicUtilitiesAuthenticationValidation",
-        "FlextOracleOicUtilitiesConnectionValidation",
-        "FlextOracleOicUtilitiesMonitoring",
-        "FlextOracleOicUtilitiesOracleOic",
-    ),
 )
