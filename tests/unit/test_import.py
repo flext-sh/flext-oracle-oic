@@ -7,16 +7,18 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import flext_infra
+
 import flext_oracle_oic
 from flext_oracle_oic import FlextOracleOicSettings, main
-from tests import c, tm
+from tests import tm
 
 
 class TestsFlextOracleOicImport:
     """Public-contract behavior for the flext_oracle_oic package facade."""
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         "export_name",
         [
             "FlextOracleOicApi",
@@ -99,7 +101,7 @@ class TestsFlextOracleOicImport:
         tm.that(restored.OracleOic.max_retries, eq=original.OracleOic.max_retries)
 
     @staticmethod
-    @c.Tests.MARK.parametrize("invalid_timeout", [-5, 0])
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("invalid_timeout", [-5, 0])
     def test_settings_accept_raw_scalars_without_range_checks(
         invalid_timeout: int,
     ) -> None:

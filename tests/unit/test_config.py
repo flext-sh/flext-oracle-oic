@@ -14,6 +14,8 @@ from __future__ import annotations
 import secrets
 from pathlib import Path
 
+import flext_infra
+
 from flext_oracle_oic import FlextOracleOicConfig, FlextOracleOicSettings, config
 from tests import c, m, t, tm, u
 
@@ -83,7 +85,7 @@ class TestsFlextOracleOicConfig:
         tm.that(ns.oauth_scope, eq="custom_scope")
 
     @staticmethod
-    @c.Tests.MARK.parametrize("enabled", [True, False])
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("enabled", [True, False])
     def test_feature_flags_reflect_input(*, enabled: bool) -> None:
         """Extension feature flags reflect exactly the supplied booleans."""
         ns = FlextOracleOicSettings.model_validate({
@@ -130,7 +132,7 @@ class TestsFlextOracleOicConfig:
         tm.that(hasattr(settings, "nonexistent_field"), truth=False)
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         ("field", "value"),
         [
             ("request_timeout", 0),
@@ -150,7 +152,9 @@ class TestsFlextOracleOicConfig:
             field: value,
         }
 
-        with u.Tests.raises(m.ValidationError) as exc_info:
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            m.ValidationError
+        ) as exc_info:
             m.OracleOic.OICConnectionConfig.model_validate(payload)
 
         tm.that(str(exc_info.value), has=field)
@@ -199,7 +203,7 @@ class TestsFlextOracleOicConfig:
         tm.that(FlextOracleOicConfig.fetch_global() is config, truth=True)
 
     @staticmethod
-    @c.Tests.MARK.parametrize("page_size", [1, 17, 401])
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("page_size", [1, 17, 401])
     def test_business_namespace_loads_arbitrary_valid_yaml(
         tmp_path: Path,
         page_size: int,
@@ -224,11 +228,15 @@ class TestsFlextOracleOicConfig:
         tm.that(loaded.OracleOic.api["page_size"], eq=page_size)
         tm.that(loaded.OracleOic.model_dump(), eq=payload["OracleOic"])
         tm.that(FlextOracleOicConfig.fetch_global() is config, truth=True)
-        with u.Tests.raises(m.ValidationError, match="frozen_instance"):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(
+            m.ValidationError, match="frozen_instance"
+        ):
             loaded.OracleOic = loaded.OracleOic
 
     @staticmethod
-    @c.Tests.MARK.parametrize("yaml_text", ["{}", "OracleOic: {}"])
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+        "yaml_text", ["{}", "OracleOic: {}"]
+    )
     def test_business_namespace_rejects_missing_data_at_load(
         tmp_path: Path,
         yaml_text: str,
@@ -237,7 +245,9 @@ class TestsFlextOracleOicConfig:
         tm.ok(u.Cli.atomic_write_text_file(tmp_path / "business.yaml", yaml_text))
         with (
             u.Tests.env_vars_context({"FLEXT_ORACLE_OIC_CONFIG_DIR": str(tmp_path)}),
-            u.Tests.raises(m.ValidationError, match="OracleOic"),
+            flext_infra.FlextInfraTestRunner.nodes.raises(
+                m.ValidationError, match="OracleOic"
+            ),
         ):
             FlextOracleOicConfig()
 

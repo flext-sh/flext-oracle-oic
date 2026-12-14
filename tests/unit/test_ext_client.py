@@ -11,6 +11,8 @@ import base64
 from http import HTTPStatus
 from urllib.parse import parse_qs
 
+import flext_infra
+
 from tests import FlextOracleOicClient, c, m, p, t, tm, u
 
 # Named (not literal, and named without "token"/"secret") so ruff's flake8-bandit
@@ -25,13 +27,13 @@ _OAUTH_ENDPOINT_SHORT = "https://idcs.example.com/token"
 class TestsFlextOracleOicExtClient:
     """Observable-behavior tests for the unified Oracle OIC client."""
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def connection_config() -> p.OracleOic.OICConnectionConfig:
         """Return a valid in-memory OIC connection configuration."""
         return m.OracleOic.OICConnectionConfig(base_url="https://oic.example.com")
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def auth_config() -> p.OracleOic.OICAuthConfig:
         """Return a valid in-memory OIC authentication configuration."""
@@ -41,7 +43,7 @@ class TestsFlextOracleOicExtClient:
             oauth_token_url=_OAUTH_ENDPOINT,
         )
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def client(
         connection_config: p.OracleOic.OICConnectionConfig,
@@ -122,13 +124,13 @@ class TestsFlextOracleOicExtClient:
         tm.that(scope, has="https://oic.example.com:443/ic/api/")
 
     @staticmethod
-    @c.Tests.MARK.parametrize("endpoint", [""])
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("endpoint", [""])
     def test_auth_config_rejects_an_empty_token_endpoint(
         auth_config: p.OracleOic.OICAuthConfig,
         endpoint: str,
     ) -> None:
         """An empty token endpoint is refused at the model boundary, not later."""
-        with u.Tests.raises(c.ValidationError):
+        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICAuthConfig.model_validate({
                 **auth_config.model_dump(),
                 "oauth_token_url": endpoint,
@@ -152,7 +154,7 @@ class TestsFlextOracleOicExtClient:
         with client:
             pass
 
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         ("method", "token_status", "resource_status", "endpoint"),
         [
             ("GET", 200, 200, "/probe"),
@@ -252,7 +254,9 @@ class TestsFlextOracleOicExtClient:
         elif endpoint == "/disconnect":
             tm.ok(result.failure)
             tm.that(
-                tm.instance(result.exception, u.Api.HttpxHTTPError).__traceback__,
+                tm.instance(
+                    result.exception, u.Api.transport().nodes.HTTPError
+                ).__traceback__,
                 none=False,
             )
         else:

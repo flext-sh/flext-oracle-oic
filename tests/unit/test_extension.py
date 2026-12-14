@@ -13,8 +13,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+import flext_infra
+
 from flext_oracle_oic import FlextOracleOicApi, FlextOracleOicSettings, oracle_oic
-from tests import c, p, t, tm, u
+from tests import c, p, t, tm
 
 # Why: explicitly typed so pyrefly binds each lambda's `api` parameter from
 # this Callable annotation instead of leaving it implicit (was flagged
@@ -35,7 +37,7 @@ _CLIENT_OPERATIONS: Sequence[Callable[[FlextOracleOicApi], p.Result[None]]] = [
 class TestsFlextOracleOicExtension:
     """Public-contract tests for the Oracle OIC API facade."""
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def settings() -> FlextOracleOicSettings:
         """Deterministic in-memory settings with distinctive values.
@@ -52,7 +54,7 @@ class TestsFlextOracleOicExtension:
             },
         })
 
-    @u.Tests.fixture
+    @flext_infra.FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def api(
         settings: FlextOracleOicSettings,
@@ -125,7 +127,7 @@ class TestsFlextOracleOicExtension:
         tm.that(payload["verify_ssl"], eq=settings.OracleOic.verify_ssl)
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         ("key", "expected"),
         [
             ("base_url", "https://custom.example.com"),
@@ -163,7 +165,7 @@ class TestsFlextOracleOicExtension:
         tm.that(result.unwrap(), has="success_rate")
 
     @staticmethod
-    @c.Tests.MARK.parametrize(
+    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
         c.ContextScope.OPERATION,
         _CLIENT_OPERATIONS,
         ids=[
