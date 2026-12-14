@@ -44,12 +44,10 @@ class FlextOracleOicApi(FlextOracleOicService):
             settings: Oracle OIC configuration. If None, uses global instance.
 
         """
-        super().__init__()
-        self._oic_config: FlextOracleOicSettings = (
-            settings
-            if settings is not None
-            else FlextOracleOicSettings.model_validate({})
-        )
+        if settings is None:
+            settings = FlextOracleOicSettings.model_validate({})
+        super().__init__(oic_settings=settings)
+        self._oic_config: FlextOracleOicSettings = settings
         self._service = FlextOracleOicService(oic_settings=self._oic_config)
 
     def __aenter__(self) -> Self:

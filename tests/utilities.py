@@ -227,7 +227,19 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 payload_data = expected_data
 
             host = "127.0.0.1"
-            with ThreadingHTTPServer((host, 0), Handler) as server:
+            with (
+                u.Tests.env_vars_context(
+                    vars_to_clear=(
+                        "HTTP_PROXY",
+                        "HTTPS_PROXY",
+                        "ALL_PROXY",
+                        "http_proxy",
+                        "https_proxy",
+                        "all_proxy",
+                    ),
+                ),
+                ThreadingHTTPServer((host, 0), Handler) as server,
+            ):
                 thread = Thread(target=server.serve_forever, daemon=True)
                 thread.start()
                 try:
