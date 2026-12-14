@@ -17,13 +17,13 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from flext_auth import m
 from flext_core import FlextSettings
 from pydantic_settings import SettingsConfigDict
 
-from flext_oracle_oic._constants.base import FlextOracleOicConstantsBase
+from flext_oracle_oic._constants import FlextOracleOicConstantsBase
 
 
 class FlextOracleOicSettings(FlextSettings):
@@ -93,10 +93,23 @@ class FlextOracleOicSettings(FlextSettings):
     )
 
 
-settings: FlextOracleOicSettings = FlextOracleOicSettings.fetch_global()
-"""Pre-instantiated project settings singleton.
+if TYPE_CHECKING:
+    settings: FlextOracleOicSettings
 
-Exposed as ``from flext_oracle_oic import settings``.
-"""
+
+def __getattr__(name: str) -> FlextOracleOicSettings:
+    """Resolve the settings singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "settings":
+        return FlextOracleOicSettings.fetch_global()
+    raise AttributeError(name)
+
 
 __all__ = ["FlextOracleOicSettings", "settings"]

@@ -29,8 +29,4 @@ install_lazy_exports(
         "FlextOracleOicConstantsValues": ".values",
     },
     public_exports=__all__,
-    deferred_members=(
-        "FlextOracleOicConstantsBase",
-        "FlextOracleOicConstantsValues",
-    ),
 )

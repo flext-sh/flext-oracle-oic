@@ -10,11 +10,11 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from flext_cli import FlextCliConfig, m
 
-from flext_oracle_oic.config_models import FlextOracleOicModelsConfig
+from flext_oracle_oic import FlextOracleOicModelsConfig
 
 
 class FlextOracleOicConfig(FlextCliConfig):
@@ -31,10 +31,23 @@ class FlextOracleOicConfig(FlextCliConfig):
     ]
 
 
-config: FlextOracleOicConfig = FlextOracleOicConfig.fetch_global()
-"""Pre-instantiated frozen config singleton.
+if TYPE_CHECKING:
+    config: FlextOracleOicConfig
 
-Exposed as ``from flext_oracle_oic import config``.
-"""
+
+def __getattr__(name: str) -> FlextOracleOicConfig:
+    """Resolve the config singleton only when it is read.
+
+    Returns:
+        The validated process-wide singleton.
+
+    Raises:
+        AttributeError: For any other name.
+
+    """
+    if name == "config":
+        return FlextOracleOicConfig.fetch_global()
+    raise AttributeError(name)
+
 
 __all__: list[str] = ["FlextOracleOicConfig", "config"]
