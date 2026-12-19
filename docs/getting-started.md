@@ -133,11 +133,11 @@ make build
 ```bash
 # Preserve the canonical persistent testmon database and runner budgets.
 make tests
-make test-full
-make test-file FILE=tests/unit/test_models.py
+make tests-full
+make tests TESTS=tests/unit/test_models.py
 
 # Execute the existing authored Markdown examples through the public consumer.
-make test-file FILE=docs/configuration.md
+make tests TESTS=docs/configuration.md
 ```
 
 ## Current Implementation Status
