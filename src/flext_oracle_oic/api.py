@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Self, override
+from typing import Self, override
 
 from flext_oracle_oic import FlextOracleOicSettings, p, r, t
 from flext_oracle_oic.services import FlextOracleOicService
@@ -292,8 +292,8 @@ class FlextOracleOicApi(FlextOracleOicService):
         return self._service.validate_auth_token(token)
 
 
-if TYPE_CHECKING:
-    oracle_oic: FlextOracleOicApi
+oracle_oic: FlextOracleOicApi
+"""The process-wide oracle_oic facade singleton; resolved on first read."""
 
 
 def __getattr__(name: str) -> FlextOracleOicApi:

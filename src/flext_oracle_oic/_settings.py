@@ -17,7 +17,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 from flext_auth import m
 from flext_core import FlextSettings
@@ -93,8 +93,8 @@ class FlextOracleOicSettings(FlextSettings):
     )
 
 
-if TYPE_CHECKING:
-    settings: FlextOracleOicSettings
+settings: FlextOracleOicSettings
+"""The process-wide validated settings singleton; resolved on first read."""
 
 
 def __getattr__(name: str) -> FlextOracleOicSettings:
