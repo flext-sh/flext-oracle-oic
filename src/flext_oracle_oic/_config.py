@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 from flext_cli import FlextCliConfig, m
 
@@ -31,8 +31,8 @@ class FlextOracleOicConfig(FlextCliConfig):
     ]
 
 
-if TYPE_CHECKING:
-    config: FlextOracleOicConfig
+config: FlextOracleOicConfig
+"""The process-wide frozen config singleton; resolved on first read."""
 
 
 def __getattr__(name: str) -> FlextOracleOicConfig:

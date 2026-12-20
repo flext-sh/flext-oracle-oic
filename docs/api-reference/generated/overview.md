@@ -18,14 +18,13 @@
   Python Modules, Typing :: Typed
 - Project class: `domain`
 - Keywords: `adapter`, `enterprise`, `flext`, `integration`, `typed`
-- Main facades: `FlextOracleOicApi`, `FlextOracleOicCli`, `FlextOracleOicClient`,
-  `FlextOracleOicConfig`, `FlextOracleOicConstants`, `FlextOracleOicModels`,
-  `FlextOracleOicModelsConfig`, `FlextOracleOicProtocols` (+5 more)
-- Alias exports: `c`, `d`, `e`, `h`, `m`, `p`, `r`, `s`, `t`, `u`, `x`
-- Public symbol exports: `FlextOracleOicApi`, `FlextOracleOicCli`,
-  `FlextOracleOicClient`, `FlextOracleOicConfig`, `FlextOracleOicConstants`,
-  `FlextOracleOicModels`, `FlextOracleOicModelsConfig`, `FlextOracleOicProtocols`,
-  `FlextOracleOicServiceBase`, `FlextOracleOicSettings` (+7 more)
+- Main facades: `FlextOracleOicVersion`, `FlextOracleOicConfig`,
+  `FlextOracleOicSettings`, `FlextOracleOicApi`, `FlextOracleOicServiceBase`,
+  `FlextOracleOicCli`, `FlextOracleOicModelsConfig`, `FlextOracleOicConstants` (+5 more)
+- Alias exports: `s`, `c`, `m`, `p`, `t`, `u`, `d`, `e`, `h`, `r`, `x`
+- Public symbol exports: `FlextOracleOicVersion`, `FlextOracleOicConfig`, `config`,
+  `FlextOracleOicSettings`, `settings`, `FlextOracleOicApi`, `oracle_oic`,
+  `FlextOracleOicServiceBase`, `FlextOracleOicCli`, `main` (+7 more)
 - Exported module shortcuts: *none*
 - Generated module pages: `10`
 
