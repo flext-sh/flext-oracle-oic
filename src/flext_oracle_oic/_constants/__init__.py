@@ -16,17 +16,10 @@ if TYPE_CHECKING:
     from flext_oracle_oic._constants.values import FlextOracleOicConstantsValues
 
 
-__all__: tuple[str, ...] = (
-    "FlextOracleOicConstantsBase",
-    "FlextOracleOicConstantsValues",
-)
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextOracleOicConstantsBase": ".base",
+    "FlextOracleOicConstantsValues": ".values",
+}
+__all__ = ("FlextOracleOicConstantsBase", "FlextOracleOicConstantsValues")
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextOracleOicConstantsBase": ".base",
-        "FlextOracleOicConstantsValues": ".values",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

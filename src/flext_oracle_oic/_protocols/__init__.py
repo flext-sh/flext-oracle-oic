@@ -17,19 +17,15 @@ if TYPE_CHECKING:
     from flext_oracle_oic._protocols.domain import FlextOracleOicProtocolsDomain
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextOracleOicProtocolsBase": ".base",
+    "FlextOracleOicProtocolsConfig": ".config",
+    "FlextOracleOicProtocolsDomain": ".domain",
+}
+__all__ = (
     "FlextOracleOicProtocolsBase",
     "FlextOracleOicProtocolsConfig",
     "FlextOracleOicProtocolsDomain",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextOracleOicProtocolsBase": ".base",
-        "FlextOracleOicProtocolsConfig": ".config",
-        "FlextOracleOicProtocolsDomain": ".domain",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)
