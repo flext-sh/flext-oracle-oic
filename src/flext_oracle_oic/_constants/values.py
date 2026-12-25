@@ -24,6 +24,10 @@ class FlextOracleOicConstantsValues:
     """
 
     DEFAULT_API_VERSION: ClassVar[str] = "v1"
+    API_BASE_PATH: ClassVar[str] = "/ic/api/integration"
+    """Prefix that Oracle documents for every integration resource."""
+    CONSUMER_SCOPE: ClassVar[str] = "urn:opc:resource:consumer::all"
+    """Scope of all Oracle Integration resources; Oracle writes two colons."""
     DEFAULT_PAGE_SIZE: ClassVar[int] = 100
     MIN_PAGE_SIZE: ClassVar[int] = 1
     MIN_REQUEST_TIMEOUT: ClassVar[int] = 1

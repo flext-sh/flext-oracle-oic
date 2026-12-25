@@ -129,6 +129,14 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                         b"\xff",
                         "application/octet-stream",
                     )
+                elif self.path.startswith("/ic/api/integration/v1/scripted"):
+                    reads = sum("/scripted" in entry[1] for entry in self.requests_seen)
+                    script = u.json_list_adapter().validate_python(
+                        self.payload_data["pages"]
+                    )
+                    self.send_payload(
+                        resource_status, json.dumps(script[reads - 1]).encode()
+                    )
                 elif self.path.endswith("/disconnect"):
                     self.close_connection = True
                 elif self.command in {"POST", "PUT"}:
@@ -212,6 +220,7 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
             access_payload = json.dumps({
                 "access_token": access_value,
                 "token_type": "Bearer",
+                "expires_in": 3600,
             }).encode()
 
             class Handler(u.Tests.OicResourceHandler):
