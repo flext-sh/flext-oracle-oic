@@ -13,7 +13,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Annotated, Self, override
 
-from flext_api import FlextApi, FlextApiSettings
 from flext_core import FlextService
 
 from flext_oracle_oic import (
@@ -35,7 +34,7 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
     """Base service providing shared infrastructure for all OIC service mixins.
 
     Provides:
-    - Client lifecycle management (_get_client, _initialize_components)
+    - Client lifecycle management (_get_client)
     - Value normalization helpers (_as_text, _to_general_value)
     - Context manager support
     - Settings access
@@ -48,14 +47,7 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
         ),
     ] = m.Field(default_factory=FlextOracleOicSettings.fetch_global)
     _client: FlextOracleOicClient | None = m.PrivateAttr(default=None)
-    _monitoring_client: FlextApi | None = m.PrivateAttr(default=None)
     _authenticator: t.JsonValue | None = m.PrivateAttr(default=None)
-
-    @override
-    def model_post_init(self, __context: Mapping[str, t.Scalar] | None, /) -> None:
-        """Initialize private client state from the validated settings."""
-        super().model_post_init(__context)
-        self._initialize_components()
 
     def __enter__(self) -> Self:
         """Enter the service session; the OIC client is created on first use.
@@ -245,6 +237,7 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
             connection_config = m.OracleOic.OICConnectionConfig(
                 base_url=self.oic_settings.OracleOic.base_url,
                 api_version=self.oic_settings.OracleOic.api_version,
+                integration_instance=self.oic_settings.OracleOic.integration_instance,
                 request_timeout=self.oic_settings.OracleOic.request_timeout,
                 max_retries=self.oic_settings.OracleOic.max_retries,
                 verify_ssl=self.oic_settings.OracleOic.verify_ssl,
@@ -306,48 +299,6 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
             .flat_map(lambda _: client_secret_validation)
             .flat_map(lambda _: token_url_validation)
         )
-
-    def _initialize_components(self) -> None:
-        """Initialize service components.
-
-        Raises:
-            EXC_NETWORK_TYPE: Re-raised when monitoring client initialization
-                fails.
-
-        """
-        try:
-            self._initialize_monitoring_client()
-        except c.EXC_NETWORK_TYPE:
-            u.fetch_logger(__name__).exception(
-                "Failed to initialize service components",
-            )
-            raise
-
-    def _initialize_monitoring_client(self) -> None:
-        """Initialize the monitoring client when monitoring is enabled."""
-        if not self.oic_settings.OracleOic.enable_monitoring:
-            return
-        auth_token: str | None = None
-        if self._authenticator:
-            refresh_fn = getattr(self._authenticator, "refresh_token", None)
-            if callable(refresh_fn):
-                refreshed = refresh_fn()
-                auth_token = refreshed if isinstance(refreshed, str) else None
-        auth_headers: t.JsonMapping = {
-            "Authorization": f"Bearer {auth_token or ''}",
-            "Content-Type": "application/json",
-        }
-        api_config = FlextApiSettings.model_validate({
-            "base_url": self.oic_settings.OracleOic.base_url,
-            "timeout": self.oic_settings.OracleOic.request_timeout,
-            "max_retries": self.oic_settings.OracleOic.max_retries,
-            "verify_ssl": self.oic_settings.OracleOic.verify_ssl,
-            "default_headers": auth_headers,
-            "headers": auth_headers,
-            "log_requests": False,
-            "log_responses": False,
-        })
-        self._monitoring_client = FlextApi(runtime_settings=api_config)
 
 
 s = FlextOracleOicServiceBase

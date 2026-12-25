@@ -167,6 +167,11 @@ class FlextOracleOicProtocolsDomain:
             ...
 
         @property
+        def integration_instance(self) -> str:
+            """Service instance name, required by Oracle Integration 3."""
+            ...
+
+        @property
         def request_timeout(self) -> t.PositiveInt:
             """Request timeout in seconds."""
             ...
@@ -179,6 +184,20 @@ class FlextOracleOicProtocolsDomain:
         @property
         def verify_ssl(self) -> bool:
             """Verify SSL certificates."""
+            ...
+
+    @runtime_checkable
+    class OICPage(FlextAuthProtocols.BaseModel, Protocol):
+        """Structural data contract projected from the owning model."""
+
+        @property
+        def items(self) -> tuple[t.JsonMapping, ...]:
+            """Records of the page."""
+            ...
+
+        @property
+        def has_more(self) -> bool | None:
+            """Whether records follow; None when the service does not tell."""
             ...
 
     @runtime_checkable
