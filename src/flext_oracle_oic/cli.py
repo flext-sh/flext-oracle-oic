@@ -15,7 +15,7 @@ from collections.abc import Sequence
 
 from flext_cli import cli
 
-from flext_oracle_oic import __version__, c, m, p, r, t
+from flext_oracle_oic import FlextOracleOicVersion, c, m, p, r, t
 from flext_oracle_oic.services import FlextOracleOicService
 
 
@@ -96,7 +96,7 @@ class FlextOracleOicCli:
             The resulting ``p.Result[bool]``.
 
         """
-        cli.print(f"Oracle OIC Extension v{__version__}")
+        cli.print(f"Oracle OIC Extension v{FlextOracleOicVersion.__version__}")
         cli.print("FLEXT CLI Pattern: Enterprise Oracle Integration Cloud")
         return r[bool].ok(value=True)
 
