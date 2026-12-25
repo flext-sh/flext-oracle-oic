@@ -11,6 +11,7 @@ import base64
 from http import HTTPStatus
 from urllib.parse import parse_qs
 
+from flext_api import FlextApiTransport
 from flext_infra import FlextInfraTestRunner
 
 from tests import FlextOracleOicClient, c, m, p, t, tm, u
@@ -255,7 +256,7 @@ class TestsFlextOracleOicExtClient:
             tm.ok(result.failure)
             tm.that(
                 tm.instance(
-                    result.exception, u.Api.transport().nodes.HTTPError
+                    result.exception, FlextApiTransport.nodes.HTTPError
                 ).__traceback__,
                 none=False,
             )
