@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 
-from flext_oracle_oic import FlextOracleOicServiceBase, c, m, p, r, t, u
+from flext_oracle_oic import FlextOracleOicServiceBase, c, p, r, t, u
 
 
 class FlextOracleOicMonitoring(FlextOracleOicServiceBase):
@@ -31,6 +31,21 @@ class FlextOracleOicMonitoring(FlextOracleOicServiceBase):
         except c.EXC_NETWORK_TYPE as e:
             self.logger.exception("Health check failed")
             return self._exception_health_status(e)
+
+    def _read_instance(self, path: str) -> p.Result[p.Api.HttpResponse]:
+        """Read one monitoring path of the instance with the client credential.
+
+        Args:
+            path: Absolute path under the instance URL, outside the versioned API.
+
+        Returns:
+            The response of any status, or the configuration or transport failure.
+
+        """
+        url = f"{self.oic_settings.OracleOic.base_url.rstrip('/')}{path}"
+        return self._get_client().flat_map(
+            lambda client: client.request(c.OracleOic.API.Method.GET, url)
+        )
 
     @staticmethod
     def _component_statuses(status: str) -> t.JsonMapping:
@@ -56,7 +71,7 @@ class FlextOracleOicMonitoring(FlextOracleOicServiceBase):
             Health status payload; degraded payloads carry an ``error`` entry.
 
         """
-        if not self._monitoring_client:
+        if not self.oic_settings.OracleOic.enable_monitoring:
             return u.json_mapping_adapter().validate_python({
                 "status": c.OracleOic.Monitoring.HealthStatus.HEALTHY.value,
                 "components": self._component_statuses(
@@ -64,17 +79,7 @@ class FlextOracleOicMonitoring(FlextOracleOicServiceBase):
                 ),
                 "timestamp": asyncio.get_event_loop().time(),
             })
-        base = self.oic_settings.OracleOic.base_url.rstrip("/")
-        health_url = f"{base}{c.OracleOic.API.ENDPOINT_HEALTH}"
-        req = m.Api.HttpRequest(
-            method=c.OracleOic.API.Method.GET,
-            url=health_url,
-            headers={},
-            body={},
-            query_params={},
-            timeout=float(self.oic_settings.OracleOic.request_timeout),
-        )
-        response_result = self._monitoring_client.request(req)
+        response_result = self._read_instance(c.OracleOic.API.ENDPOINT_HEALTH)
         if response_result.failure:
             return u.json_mapping_adapter().validate_python({
                 "status": c.OracleOic.Monitoring.HealthStatus.ERROR.value,
@@ -192,22 +197,12 @@ class FlextOracleOicMonitoring(FlextOracleOicServiceBase):
             Metrics payload; degraded payloads carry an ``error`` entry.
 
         """
-        if not self._monitoring_client:
+        if not self.oic_settings.OracleOic.enable_monitoring:
             return u.json_mapping_adapter().validate_python({
                 **base_metrics,
                 "timestamp": asyncio.get_event_loop().time(),
             })
-        base = self.oic_settings.OracleOic.base_url.rstrip("/")
-        metrics_url = f"{base}/ic/api/integration/v1/metrics"
-        req = m.Api.HttpRequest(
-            method=c.OracleOic.API.Method.GET,
-            url=metrics_url,
-            headers={},
-            body={},
-            query_params={},
-            timeout=float(self.oic_settings.OracleOic.request_timeout),
-        )
-        response_result = self._monitoring_client.request(req)
+        response_result = self._read_instance("/ic/api/integration/v1/metrics")
         if response_result.failure:
             return u.json_mapping_adapter().validate_python({
                 **base_metrics,

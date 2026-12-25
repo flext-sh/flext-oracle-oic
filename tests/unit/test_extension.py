@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Callable, Generator, Sequence
 
 from flext_infra import FlextInfraTestRunner
@@ -71,23 +72,43 @@ class TestsFlextOracleOicExtension:
     @staticmethod
     def monitoring_api(
         settings: FlextOracleOicSettings,
-    ) -> Generator[FlextOracleOicApi]:
+    ) -> Generator[
+        tuple[FlextOracleOicApi, list[tuple[str, str, str | None, str | None, bytes]]]
+    ]:
         """Keep monitoring active against the isolated loopback peer.
 
         Yields:
-            The facade with its monitoring endpoint bound to the local server.
+            The facade bound to the local server, and the requests it receives.
 
         """
-        with u.Tests.oic_http_server("", {}, {}, (200, 200), []) as (base_url, _):
-            yield FlextOracleOicApi(
+        basic = base64.b64encode(b"client-abc:monitor-secret").decode()
+        form = {"grant_type": ["client_credentials"], "scope": ["urn:opc:custom"]}
+        seen: list[tuple[str, str, str | None, str | None, bytes]] = []
+        with u.Tests.oic_http_server(
+            f"Basic {basic}",
+            form,
+            {"items": [], "active_integrations": 3},
+            (200, 200),
+            seen,
+        ) as (base_url, _):
+            api = FlextOracleOicApi(
                 settings.model_copy(
                     update={
                         "OracleOic": settings.OracleOic.model_copy(
-                            update={"base_url": base_url, "enable_monitoring": True},
+                            update={
+                                "base_url": base_url,
+                                "enable_monitoring": True,
+                                "integration_instance": "service-1",
+                                "oauth_client_id": "client-abc",
+                                "oauth_client_secret": "monitor-secret",
+                                "oauth_token_url": f"{base_url}/oauth/token",
+                                "oauth_scope": "urn:opc:custom",
+                            },
                         ),
                     },
                 ),
             )
+            yield api, seen
 
     @staticmethod
     def test_facade_singleton_is_the_shared_api_instance() -> None:
@@ -170,23 +191,49 @@ class TestsFlextOracleOicExtension:
 
     @staticmethod
     def test_monitoring_health_status_returns_status_payload(
-        monitoring_api: FlextOracleOicApi,
+        monitoring_api: tuple[
+            FlextOracleOicApi, list[tuple[str, str, str | None, str | None, bytes]]
+        ],
     ) -> None:
-        """Health status is a total operation returning a status mapping."""
-        result = monitoring_api.fetch_health_status()
+        """The instance answers the health check, which carries the client token."""
+        api, seen = monitoring_api
+        health = tm.ok(api.fetch_health_status())
 
-        tm.ok(result)
-        tm.that(result.unwrap(), has="status")
+        tm.that(health["status"], eq=c.OracleOic.Monitoring.HealthStatus.HEALTHY.value)
+        tm.that(seen[-1][1].partition("?")[0], eq=c.OracleOic.API.ENDPOINT_HEALTH)
+
+    @staticmethod
+    def test_connection_reads_one_documented_page(
+        monitoring_api: tuple[
+            FlextOracleOicApi, list[tuple[str, str, str | None, str | None, bytes]]
+        ],
+    ) -> None:
+        """The check lists integrations, a resource that Oracle documents."""
+        api, seen = monitoring_api
+        tm.ok(api.test_connection(), eq=True)
+        tm.that(
+            seen[-1][1],
+            eq=(
+                "/ic/api/integration/v1/integrations"
+                "?integrationInstance=service-1&offset=0&limit=1"
+            ),
+        )
 
     @staticmethod
     def test_performance_metrics_returns_metrics_payload(
-        monitoring_api: FlextOracleOicApi,
+        monitoring_api: tuple[
+            FlextOracleOicApi, list[tuple[str, str, str | None, str | None, bytes]]
+        ],
     ) -> None:
-        """Performance metrics is a total operation returning a metrics mapping."""
-        result = monitoring_api.fetch_performance_metrics()
+        """The metrics come from the instance, not from the zeroed baseline."""
+        api, seen = monitoring_api
+        metrics = tm.ok(api.fetch_performance_metrics())
 
-        tm.ok(result)
-        tm.that(result.unwrap(), has="success_rate")
+        tm.that(metrics["active_integrations"], eq=3)
+        tm.that(
+            seen[-1][1],
+            eq="/ic/api/integration/v1/metrics?integrationInstance=service-1",
+        )
 
     @staticmethod
     @FlextInfraTestRunner.nodes.mark.parametrize(

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from flext_auth import FlextAuthModels
 from flext_core import m
@@ -56,6 +56,12 @@ class FlextOracleOicModelsDomain:
         api_version: Annotated[str, m.Field(description="OIC API version")] = (
             c.OracleOic.DEFAULT_API_VERSION
         )
+        integration_instance: Annotated[
+            str,
+            m.Field(
+                description="Service instance name, required by Oracle Integration 3"
+            ),
+        ] = ""
         request_timeout: Annotated[
             t.PositiveInt,
             m.Field(description="Request timeout in seconds"),
@@ -68,6 +74,27 @@ class FlextOracleOicModelsDomain:
             bool,
             m.Field(description="Verify SSL certificates"),
         ] = c.OracleOic.DEFAULT_VERIFY_SSL
+
+    class OICPage(FlextAuthModels.Value):
+        """One page of a collection, as the service answers it.
+
+        The service publishes both spellings of the continuation flag. A page
+        without items is no page: an error text or a sign-in document is refused.
+        """
+
+        model_config: ClassVar[m.ConfigDict] = m.ConfigDict(extra="ignore")
+
+        items: Annotated[
+            tuple[t.JsonMapping, ...],
+            m.Field(strict=False, description="Records of the page"),
+        ]
+        has_more: Annotated[
+            t.StrictBool | None,
+            m.Field(
+                validation_alias=m.AliasChoices("hasMore", "has-more"),
+                description="Whether records follow; absent when not told",
+            ),
+        ] = None
 
     class OICIntegrationInfo(FlextAuthModels.Entity):
         """Oracle OIC Integration information.
