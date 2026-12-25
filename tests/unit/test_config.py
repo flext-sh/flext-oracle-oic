@@ -14,10 +14,9 @@ from __future__ import annotations
 import secrets
 from pathlib import Path
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicConfig, FlextOracleOicSettings, config
-from tests import c, m, t, tm, u
+from tests import FlextOracleOicConfig, FlextOracleOicSettings, c, config, m, t, tm, u
 
 
 class TestsFlextOracleOicConfig:
@@ -85,7 +84,7 @@ class TestsFlextOracleOicConfig:
         tm.that(ns.oauth_scope, eq="custom_scope")
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("enabled", [True, False])
+    @FlextInfraTestRunner.nodes.mark.parametrize("enabled", [True, False])
     def test_feature_flags_reflect_input(*, enabled: bool) -> None:
         """Extension feature flags reflect exactly the supplied booleans."""
         ns = FlextOracleOicSettings.model_validate({
@@ -132,7 +131,7 @@ class TestsFlextOracleOicConfig:
         tm.that(hasattr(settings, "nonexistent_field"), truth=False)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         ("field", "value"),
         [
             ("request_timeout", 0),
@@ -152,9 +151,7 @@ class TestsFlextOracleOicConfig:
             field: value,
         }
 
-        with flext_infra.FlextInfraTestRunner.nodes.raises(
-            m.ValidationError
-        ) as exc_info:
+        with FlextInfraTestRunner.nodes.raises(m.ValidationError) as exc_info:
             m.OracleOic.OICConnectionConfig.model_validate(payload)
 
         tm.that(str(exc_info.value), has=field)
@@ -203,20 +200,19 @@ class TestsFlextOracleOicConfig:
         tm.that(FlextOracleOicConfig.fetch_global() is config, truth=True)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("page_size", [1, 17, 401])
+    @FlextInfraTestRunner.nodes.mark.parametrize("page_size", [1, 17, 401])
     def test_business_namespace_loads_arbitrary_valid_yaml(
         tmp_path: Path,
         page_size: int,
     ) -> None:
-        """The native YAML loader validates supplied values without defaults."""
-        payload: t.JsonDict = {
-            "OracleOic": {
-                "api": {"page_size": page_size},
-                "integration": {},
-                "validation": {},
-                "monitoring": {},
-            },
+        """Supplied values win over the packaged ones, and the rest survives."""
+        supplied: t.JsonDict = {
+            "api": {"page_size": page_size},
+            "integration": {},
+            "validation": {},
+            "monitoring": {},
         }
+        payload: t.JsonDict = {"OracleOic": supplied}
         tm.ok(
             u.Cli.atomic_write_text_file(
                 tmp_path / "business.yaml", u.Cli.yaml_dump_str(payload)
@@ -226,28 +222,46 @@ class TestsFlextOracleOicConfig:
             loaded = FlextOracleOicConfig()
 
         tm.that(loaded.OracleOic.api["page_size"], eq=page_size)
-        tm.that(loaded.OracleOic.model_dump(), eq=payload["OracleOic"])
+        tm.that(
+            loaded.OracleOic.model_dump(),
+            eq={**config.OracleOic.model_dump(), **supplied},
+        )
         tm.that(FlextOracleOicConfig.fetch_global() is config, truth=True)
-        with flext_infra.FlextInfraTestRunner.nodes.raises(
+        with FlextInfraTestRunner.nodes.raises(
             m.ValidationError, match="frozen_instance"
         ):
             loaded.OracleOic = loaded.OracleOic
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
-        "yaml_text", ["{}", "OracleOic: {}"]
-    )
-    def test_business_namespace_rejects_missing_data_at_load(
+    @FlextInfraTestRunner.nodes.mark.parametrize("yaml_text", ["{}", "OracleOic: {}"])
+    def test_empty_layer_keeps_the_packaged_values(
         tmp_path: Path,
         yaml_text: str,
     ) -> None:
-        """Missing namespaces and required domains fail before publication."""
+        """A layer that supplies nothing leaves the packaged configuration as it is."""
         tm.ok(u.Cli.atomic_write_text_file(tmp_path / "business.yaml", yaml_text))
+        with u.Tests.env_vars_context({"FLEXT_ORACLE_OIC_CONFIG_DIR": str(tmp_path)}):
+            loaded = FlextOracleOicConfig()
+
+        tm.that(loaded.OracleOic.model_dump(), eq=config.OracleOic.model_dump())
+
+    @staticmethod
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        "domain", ["api", "integration", "validation", "monitoring"]
+    )
+    def test_business_namespace_rejects_invalid_domain_at_load(
+        tmp_path: Path,
+        domain: str,
+    ) -> None:
+        """Each business domain must be a mapping; a scalar stops the load."""
+        tm.ok(
+            u.Cli.atomic_write_text_file(
+                tmp_path / "business.yaml", f"OracleOic: {{{domain}: 1}}"
+            )
+        )
         with (
             u.Tests.env_vars_context({"FLEXT_ORACLE_OIC_CONFIG_DIR": str(tmp_path)}),
-            flext_infra.FlextInfraTestRunner.nodes.raises(
-                m.ValidationError, match="OracleOic"
-            ),
+            FlextInfraTestRunner.nodes.raises(m.ValidationError, match=domain),
         ):
             FlextOracleOicConfig()
 

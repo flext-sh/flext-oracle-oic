@@ -11,7 +11,7 @@ import base64
 from http import HTTPStatus
 from urllib.parse import parse_qs
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
 from tests import FlextOracleOicClient, c, m, p, t, tm, u
 
@@ -27,13 +27,13 @@ _OAUTH_ENDPOINT_SHORT = "https://idcs.example.com/token"
 class TestsFlextOracleOicExtClient:
     """Observable-behavior tests for the unified Oracle OIC client."""
 
-    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def connection_config() -> p.OracleOic.OICConnectionConfig:
         """Return a valid in-memory OIC connection configuration."""
         return m.OracleOic.OICConnectionConfig(base_url="https://oic.example.com")
 
-    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def auth_config() -> p.OracleOic.OICAuthConfig:
         """Return a valid in-memory OIC authentication configuration."""
@@ -43,7 +43,7 @@ class TestsFlextOracleOicExtClient:
             oauth_token_url=_OAUTH_ENDPOINT,
         )
 
-    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def client(
         connection_config: p.OracleOic.OICConnectionConfig,
@@ -124,13 +124,13 @@ class TestsFlextOracleOicExtClient:
         tm.that(scope, has="https://oic.example.com:443/ic/api/")
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("endpoint", [""])
+    @FlextInfraTestRunner.nodes.mark.parametrize("endpoint", [""])
     def test_auth_config_rejects_an_empty_token_endpoint(
         auth_config: p.OracleOic.OICAuthConfig,
         endpoint: str,
     ) -> None:
         """An empty token endpoint is refused at the model boundary, not later."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICAuthConfig.model_validate({
                 **auth_config.model_dump(),
                 "oauth_token_url": endpoint,
@@ -154,7 +154,7 @@ class TestsFlextOracleOicExtClient:
         with client:
             pass
 
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         ("method", "token_status", "resource_status", "endpoint"),
         [
             ("GET", 200, 200, "/probe"),
