@@ -14,7 +14,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import MutableMapping
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
 from tests import c, m, t, tm
 
@@ -75,7 +75,7 @@ class TestsFlextOracleOicModelsUnit:
         tm.that(config.oauth_client_secret.get_secret_value(), eq="super_secret")
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "field_name", m.OracleOic.OICAuthConfig.model_fields
     )
     def test_auth_config_is_immutable(field_name: str) -> None:
@@ -85,7 +85,7 @@ class TestsFlextOracleOicModelsUnit:
             oauth_client_secret=t.SecretStr("secret"),
             oauth_token_url=_OAUTH_ENDPOINT,
         )
-        with flext_infra.FlextInfraTestRunner.nodes.raises(
+        with FlextInfraTestRunner.nodes.raises(
             c.ValidationError, match="frozen_instance"
         ):
             setattr(config, field_name, "mutated")
@@ -106,7 +106,7 @@ class TestsFlextOracleOicModelsUnit:
         tm.that(first, eq=second)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "missing",
         ["oauth_client_id", "oauth_client_secret", "oauth_token_url"],
     )
@@ -118,7 +118,7 @@ class TestsFlextOracleOicModelsUnit:
             "oauth_token_url": _OAUTH_ENDPOINT,
         }
         del payload[missing]
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICAuthConfig.model_validate(payload)
 
     # ---- OICConnectionConfig --------------------------------------------
@@ -149,22 +149,22 @@ class TestsFlextOracleOicModelsUnit:
         tm.that(config.verify_ssl is c.OracleOic.DEFAULT_VERIFY_SSL, truth=True)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "field_name", m.OracleOic.OICConnectionConfig.model_fields
     )
     def test_connection_config_is_immutable(field_name: str) -> None:
         """Connection config is a frozen value object."""
         config = m.OracleOic.OICConnectionConfig(base_url="https://oic.example.com")
-        with flext_infra.FlextInfraTestRunner.nodes.raises(
+        with FlextInfraTestRunner.nodes.raises(
             c.ValidationError, match="frozen_instance"
         ):
             setattr(config, field_name, not config.verify_ssl)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("timeout", [0, -1, -30])
+    @FlextInfraTestRunner.nodes.mark.parametrize("timeout", [0, -1, -30])
     def test_connection_config_rejects_non_positive_timeout(timeout: int) -> None:
         """request_timeout must be strictly positive."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICConnectionConfig(
                 base_url="https://oic.example.com",
                 request_timeout=timeout,
@@ -173,7 +173,7 @@ class TestsFlextOracleOicModelsUnit:
     @staticmethod
     def test_connection_config_rejects_negative_retries() -> None:
         """max_retries cannot be negative."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICConnectionConfig(
                 base_url="https://oic.example.com",
                 max_retries=-1,
@@ -231,7 +231,7 @@ class TestsFlextOracleOicModelsUnit:
     @staticmethod
     def test_integration_info_requires_core_fields() -> None:
         """The domain identifier and descriptors are mandatory."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICIntegrationInfo.model_validate({"name": "only name"})
 
     # ---- OICConnectionInfo (entity) -------------------------------------
@@ -270,7 +270,7 @@ class TestsFlextOracleOicModelsUnit:
     @staticmethod
     def test_connection_info_requires_core_fields() -> None:
         """Connection identifier and descriptors are mandatory."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICConnectionInfo.model_validate({"name": "only name"})
 
     # ---- IntegrationStatus (entity) -------------------------------------

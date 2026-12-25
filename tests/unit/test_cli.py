@@ -7,10 +7,9 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicCli, main
-from tests import c, t, tm
+from tests import FlextOracleOicCli, c, main, t, tm
 
 
 class TestsFlextOracleOicCli:
@@ -34,13 +33,11 @@ class TestsFlextOracleOicCli:
         tm.that(out, has="FLEXT CLI Pattern")
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "argv",
         [
-            flext_infra.FlextInfraTestRunner.nodes.param([], id="no-command"),
-            flext_infra.FlextInfraTestRunner.nodes.param(
-                ["does-not-exist"], id="unknown-command"
-            ),
+            FlextInfraTestRunner.nodes.param([], id="no-command"),
+            FlextInfraTestRunner.nodes.param(["does-not-exist"], id="unknown-command"),
         ],
     )
     def test_invalid_invocation_returns_usage_exit_code(
@@ -50,13 +47,11 @@ class TestsFlextOracleOicCli:
         tm.that(main(argv), eq=c.Cli.EXIT_CODE_USAGE)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         c.HandlerMode.COMMAND,
         [
-            flext_infra.FlextInfraTestRunner.nodes.param(
-                "test-connection", id="test-connection"
-            ),
-            flext_infra.FlextInfraTestRunner.nodes.param(
+            FlextInfraTestRunner.nodes.param("test-connection", id="test-connection"),
+            FlextInfraTestRunner.nodes.param(
                 "list-integrations", id="list-integrations"
             ),
         ],

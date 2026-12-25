@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from flext_tests import FlextTestsTypes
 
-from flext_oracle_oic import FlextOracleOicTypes
+from tests import FlextOracleOicTypes
 
 
 class TestsFlextOracleOicTypes(FlextTestsTypes, FlextOracleOicTypes):

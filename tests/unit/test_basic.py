@@ -15,10 +15,9 @@ from __future__ import annotations
 
 import secrets
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicSettings
-from tests import c, m, t, tm
+from tests import FlextOracleOicSettings, c, m, t, tm
 
 
 class TestsFlextOracleOicBasic:
@@ -64,7 +63,7 @@ class TestsFlextOracleOicBasic:
         tm.that(settings.OracleOic.base_url, eq=c.OracleOic.DEFAULT_BASE_URL)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         ("raw", "expected"),
         [("v1", c.OracleOic.OICApiVersion.V1), ("v2", c.OracleOic.OICApiVersion.V2)],
     )
@@ -124,7 +123,7 @@ class TestsFlextOracleOicBasic:
         tm.that(auth.oauth_client_aud, none=True)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "missing",
         ["oauth_client_id", "oauth_client_secret", "oauth_token_url"],
     )
@@ -137,7 +136,7 @@ class TestsFlextOracleOicBasic:
         }
         del payload[missing]
 
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICAuthConfig.model_validate(payload)
 
     @staticmethod
@@ -157,7 +156,7 @@ class TestsFlextOracleOicBasic:
     @staticmethod
     def test_connection_config_rejects_non_positive_timeout() -> None:
         """request_timeout on the connection model enforces its constraint."""
-        with flext_infra.FlextInfraTestRunner.nodes.raises(c.ValidationError):
+        with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICConnectionConfig.model_validate({
                 "base_url": "https://test.integration.ocp.oraclecloud.com",
                 "request_timeout": 0,

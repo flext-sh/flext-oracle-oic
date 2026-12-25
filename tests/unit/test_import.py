@@ -7,18 +7,18 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
 import flext_oracle_oic
-from flext_oracle_oic import FlextOracleOicSettings, main
-from tests import tm
+from flext_oracle_oic import __version__, __version_info__
+from tests import FlextOracleOicSettings, main, tm
 
 
 class TestsFlextOracleOicImport:
     """Public-contract behavior for the flext_oracle_oic package facade."""
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "export_name",
         [
             "FlextOracleOicApi",
@@ -45,10 +45,10 @@ class TestsFlextOracleOicImport:
     @staticmethod
     def test_version_metadata_matches_version_info_tuple() -> None:
         """__version__ string is consistent with the __version_info__ tuple."""
-        info = flext_oracle_oic.__version_info__
+        info = __version_info__
         tm.that(info, is_=tuple)
         tm.that(
-            flext_oracle_oic.__version__.startswith(
+            __version__.startswith(
                 ".".join(str(part) for part in info[:3]),
             ),
             truth=True,
@@ -101,7 +101,7 @@ class TestsFlextOracleOicImport:
         tm.that(restored.OracleOic.max_retries, eq=original.OracleOic.max_retries)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize("invalid_timeout", [-5, 0])
+    @FlextInfraTestRunner.nodes.mark.parametrize("invalid_timeout", [-5, 0])
     def test_settings_accept_raw_scalars_without_range_checks(
         invalid_timeout: int,
     ) -> None:

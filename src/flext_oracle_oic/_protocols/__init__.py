@@ -15,17 +15,22 @@ if TYPE_CHECKING:
     from flext_oracle_oic._protocols.base import FlextOracleOicProtocolsBase
     from flext_oracle_oic._protocols.config import FlextOracleOicProtocolsConfig
     from flext_oracle_oic._protocols.domain import FlextOracleOicProtocolsDomain
+    from flext_oracle_oic._protocols.field_validation import (
+        FlextOracleOicProtocolsFieldValidation,
+    )
 
 
 _LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
     "FlextOracleOicProtocolsBase": ".base",
     "FlextOracleOicProtocolsConfig": ".config",
     "FlextOracleOicProtocolsDomain": ".domain",
+    "FlextOracleOicProtocolsFieldValidation": ".field_validation",
 }
 __all__ = (
     "FlextOracleOicProtocolsBase",
     "FlextOracleOicProtocolsConfig",
     "FlextOracleOicProtocolsDomain",
+    "FlextOracleOicProtocolsFieldValidation",
 )
 
 install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)

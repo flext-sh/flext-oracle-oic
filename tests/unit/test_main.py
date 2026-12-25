@@ -7,10 +7,10 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicCli, __version__, main
-from tests import tm
+from flext_oracle_oic import __version__
+from tests import FlextOracleOicCli, main, tm
 
 
 class TestsFlextOracleOicMain:
@@ -30,9 +30,7 @@ class TestsFlextOracleOicMain:
         tm.that(exit_code, ne=0)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
-        "args", [["version"], ["--help"]]
-    )
+    @FlextInfraTestRunner.nodes.mark.parametrize("args", [["version"], ["--help"]])
     def test_documented_invocations_return_int_exit_code(args: list[str]) -> None:
         """Every documented invocation returns an int the process can exit with."""
         tm.that(main(args), is_=int)

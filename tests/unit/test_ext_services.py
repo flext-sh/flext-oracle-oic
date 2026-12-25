@@ -15,10 +15,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicApi, FlextOracleOicSettings
-from tests import c, p, t, tm
+from tests import FlextOracleOicApi, FlextOracleOicSettings, c, p, t, tm
 
 _VALID_CLIENT_ID = "client-id-123"
 _VALID_OAUTH_CREDENTIAL = "test-credential-123"
@@ -63,7 +62,7 @@ def _invoke_unconfigured_operation(
 class TestsFlextOracleOicExtServices:
     """Public-contract behavior of the Oracle OIC service facade."""
 
-    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def unconfigured_service() -> Iterator[FlextOracleOicApi]:
         """Service backed by default (credential-less) global settings.
@@ -76,7 +75,7 @@ class TestsFlextOracleOicExtServices:
         yield FlextOracleOicApi()
         FlextOracleOicSettings.reset_for_testing()
 
-    @flext_infra.FlextInfraTestRunner.nodes.fixture
+    @FlextInfraTestRunner.nodes.fixture
     @staticmethod
     def configured_service(
         monkeypatch: t.Tests.MonkeyPatch,
@@ -114,7 +113,7 @@ class TestsFlextOracleOicExtServices:
     # -- fallible operations: graceful failure when unconfigured --------------
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         c.ContextScope.OPERATION,
         [
             "execute",
@@ -162,7 +161,7 @@ class TestsFlextOracleOicExtServices:
         tm.that(result.error, eq="Authenticator not initialized")
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "token", ["", "some-token", "expired.jwt.value"]
     )
     def test_validate_auth_token_reports_missing_authenticator(

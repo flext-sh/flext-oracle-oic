@@ -1,4 +1,4 @@
-"""Declarations for the Oracle OIC business configuration namespace.
+"""Field validation plan of the Oracle OIC model namespace.
 
 Copyright (c) 2026 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -11,11 +11,11 @@ from typing import Annotated, ClassVar
 
 from flext_core import m, p, t
 
-from flext_oracle_oic import FlextOracleOicModelsConfig as _ConfigModels
+from flext_oracle_oic import FlextOracleOicModelsConfig
 
 
-class FlextOracleOicModelsConfig(_ConfigModels):
-    """Expose the single configuration schema owner through the model family."""
+class FlextOracleOicModelsFieldValidation(FlextOracleOicModelsConfig):
+    """Add the field validation plan to the configuration schemas."""
 
     class FieldValidationPlan(m.Value):
         """Validated plan for one integration string field."""
@@ -41,4 +41,4 @@ class FlextOracleOicModelsConfig(_ConfigModels):
         ]
 
 
-__all__: list[str] = ["FlextOracleOicModelsConfig"]
+__all__: list[str] = ["FlextOracleOicModelsFieldValidation"]

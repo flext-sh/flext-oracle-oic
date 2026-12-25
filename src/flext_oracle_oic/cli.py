@@ -15,8 +15,7 @@ from collections.abc import Sequence
 
 from flext_cli import cli
 
-from flext_oracle_oic import c, m, p, r, t
-from flext_oracle_oic.__version__ import __version__
+from flext_oracle_oic import __version__, c, m, p, r, t
 from flext_oracle_oic.services import FlextOracleOicService
 
 

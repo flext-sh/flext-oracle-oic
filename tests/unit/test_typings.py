@@ -7,10 +7,9 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-import flext_infra
+from flext_infra import FlextInfraTestRunner
 
-from flext_oracle_oic import FlextOracleOicTypes
-from tests import TestsFlextOracleOicTypes, t, tm
+from tests import FlextOracleOicTypes, TestsFlextOracleOicTypes, t, tm
 
 
 class TestsFlextOracleOicTypingsUnit:
@@ -28,7 +27,7 @@ class TestsFlextOracleOicTypingsUnit:
         tm.that(issubclass(t, FlextOracleOicTypes), truth=True)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "member", ["JsonValue", "JsonList", "JsonDict"]
     )
     def test_inherited_type_members_are_exposed(member: str) -> None:
@@ -36,7 +35,7 @@ class TestsFlextOracleOicTypingsUnit:
         tm.that(getattr(t, member, None), none=False)
 
     @staticmethod
-    @flext_infra.FlextInfraTestRunner.nodes.mark.parametrize(
+    @FlextInfraTestRunner.nodes.mark.parametrize(
         "member", ["JsonValue", "JsonList", "JsonDict"]
     )
     def test_members_resolve_to_the_root_definition(member: str) -> None:
