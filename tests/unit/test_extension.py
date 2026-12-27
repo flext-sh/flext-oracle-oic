@@ -12,7 +12,11 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
-from collections.abc import Callable, Generator, Sequence
+import json
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler
 
 from flext_infra import FlextInfraTestRunner
 
@@ -20,16 +24,29 @@ from tests import FlextOracleOicApi, FlextOracleOicSettings, c, oracle_oic, p, t
 
 # Why: explicitly typed so pyrefly binds each lambda's `api` parameter from
 # this Callable annotation instead of leaving it implicit (was flagged
-# implicit-any-lambda); the success payload is discarded via `.map(lambda
-# _: None)` so every client-backed operation, despite differing success
-# value types, normalizes to one homogeneous `p.Result[None]` shape here.
-_CLIENT_OPERATIONS: Sequence[Callable[[FlextOracleOicApi], p.Result[None]]] = [
-    lambda api: api.test_connection().map(lambda _: None),
-    lambda api: api.list_integrations().map(lambda _: None),
-    lambda api: api.execute().map(lambda _: None),
-    lambda api: api.activate_integration("int-1").map(lambda _: None),
-    lambda api: api.deactivate_integration("int-1").map(lambda _: None),
+# implicit-any-lambda); the success payload becomes `True` so every
+# client-backed operation, despite differing success value types, has one
+# `p.Result[bool]` shape here. `None` would turn a success into a failure.
+_CLIENT_OPERATIONS: Sequence[Callable[[FlextOracleOicApi], p.Result[bool]]] = [
+    lambda api: api.test_connection().map(lambda _: True),
+    lambda api: api.list_integrations().map(lambda _: True),
+    lambda api: api.execute().map(lambda _: True),
+    lambda api: api.activate_integration("int-1").map(lambda _: True),
+    lambda api: api.deactivate_integration("int-1").map(lambda _: True),
 ]
+
+_VERSION_OPERATIONS: Mapping[
+    str, Callable[[FlextOracleOicApi, str], p.Result[bool]]
+] = {
+    "activate": lambda api, key: api.activate_integration(key).map(lambda _: True),
+    "deactivate": lambda api, key: api.deactivate_integration(key).map(lambda _: True),
+    "delete": lambda api, key: api.delete_integration(key).map(lambda _: True),
+    "read": lambda api, key: api.fetch_integration(key).map(lambda _: True),
+    "run": lambda api, key: api.execute_scheduled_orchestration(
+        key, {"day": "1", "action": "LATER"}
+    ).map(lambda _: True),
+}
+"""Every operation on one integration version."""
 
 
 class TestsFlextOracleOicExtension:
@@ -203,6 +220,173 @@ class TestsFlextOracleOicExtension:
         )
 
     @staticmethod
+    @contextmanager
+    def _answering(
+        status: int, content_type: str, document: bytes
+    ) -> Generator[tuple[FlextOracleOicApi, list[tuple[str, str, str | None, bytes]]]]:
+        """Bind the facade to a peer that gives one answer to every operation.
+
+        Yields:
+            The facade, and the method, path, override and body of each request.
+
+        """
+        seen: list[tuple[str, str, str | None, bytes]] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            """Issuer and service in one peer."""
+
+            def answer(self) -> None:
+                """Issue the token, or record the request and give the answer."""
+                body = self.rfile.read(int(self.headers.get("content-length", 0)))
+                token = {"access_token": "a", "token_type": "Bearer", "expires_in": 60}
+                issued = self.path == "/token"
+                if not issued:
+                    override = self.headers.get("X-HTTP-Method-Override")
+                    seen.append((self.command, self.path, override, body))
+                payload = json.dumps(token).encode() if issued else document
+                self.send_response(HTTPStatus.OK if issued else status)
+                self.send_header(
+                    "content-type", "application/json" if issued else content_type
+                )
+                if issued or status != HTTPStatus.NO_CONTENT:
+                    self.send_header("content-length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_GET(self) -> None:
+                """Answer a read."""
+                self.answer()
+
+            def do_POST(self) -> None:
+                """Answer a change."""
+                self.answer()
+
+            def do_DELETE(self) -> None:
+                """Answer a deletion."""
+                self.answer()
+
+        with u.Tests.peer(Handler) as base_url:
+            yield (
+                FlextOracleOicApi(
+                    FlextOracleOicSettings.model_validate({
+                        "OracleOic": {
+                            "base_url": base_url,
+                            "integration_instance": "service-1",
+                            "oauth_client_id": "client",
+                            "oauth_client_secret": "peer-secret",
+                            "oauth_token_url": f"{base_url}/token",
+                        }
+                    })
+                ),
+                seen,
+            )
+
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        ("operation", "method", "resource", "override", "body"),
+        [
+            ("activate", "POST", "", "PATCH", {"status": "ACTIVATED"}),
+            ("deactivate", "POST", "", "PATCH", {"status": "CONFIGURED"}),
+            ("run", "POST", "/schedule/jobs", None, {"day": "1", "action": "NOW"}),
+            ("delete", "DELETE", "", None, None),
+            ("read", "GET", "", None, None),
+        ],
+    )
+    def test_an_operation_sends_its_published_request(
+        self,
+        operation: str,
+        method: str,
+        resource: str,
+        override: str | None,
+        body: t.JsonMapping | None,
+    ) -> None:
+        """Path, method, override and body are those of the reference of Oracle."""
+        document = b'{"id":"A/B|01.00.0000","status":"ACTIVATED"}'
+        with self._answering(200, "application/json", document) as (api, seen):
+            tm.ok(_VERSION_OPERATIONS[operation](api, "A/B|01.00.0000"))
+        tm.that(
+            [request[:3] for request in seen],
+            eq=[
+                (
+                    method,
+                    (
+                        "/ic/api/integration/v1/integrations/A%2FB%7C01.00.0000"
+                        f"{resource}?integrationInstance=service-1"
+                    ),
+                    override,
+                )
+            ],
+        )
+        if body is not None:
+            tm.that(u.json_mapping_adapter().validate_json(seen[0][3]), eq=body)
+
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        ("status", "content_type", "document", "accepted"),
+        [
+            (204, "", b"", {"delete", "run"}),
+            (200, "application/json", b"", {"delete", "run"}),
+            (
+                200,
+                "application/json",
+                b'{"id":"x"}',
+                {"activate", "deactivate", "delete", "read", "run"},
+            ),
+            (200, "application/json", b'{"id":null}', {"delete", "run"}),
+            (
+                200,
+                "application/json",
+                b'{"id":"x","status":"FAILEDACTIVATION"}',
+                {"delete", "read", "run"},
+            ),
+            (
+                200,
+                "application/json",
+                b'{"id":"x","activation-status":"FAILEDACTIVATION"}',
+                {"delete", "read", "run"},
+            ),
+            (
+                200,
+                "application/json",
+                b'{"id":"x","activationStatus":"FAILEDACTIVATION"}',
+                {"delete", "read", "run"},
+            ),
+            (200, "Text/HTML; x=y", b"<form>", set()),
+            (302, "application/json", b"{}", set()),
+            (404, "application/json", b"{}", set()),
+            (412, "application/json", b"{}", set()),
+            (423, "application/json", b"{}", set()),
+        ],
+    )
+    def test_no_operation_reports_what_the_service_did_not_do(
+        self, status: int, content_type: str, document: bytes, accepted: set[str]
+    ) -> None:
+        """Delete and run read the status; the others need the integration."""
+        with self._answering(status, content_type, document) as (api, _):
+            outcomes = {
+                name
+                for name, operation in _VERSION_OPERATIONS.items()
+                if operation(api, "x").success
+            }
+        tm.that(outcomes, eq=accepted)
+
+    @FlextInfraTestRunner.nodes.mark.parametrize("identifier", ["", " ", ".", ".."])
+    def test_an_identifier_never_addresses_the_collection(
+        self, identifier: str
+    ) -> None:
+        """An empty or relative identifier is refused before the wire."""
+        with self._answering(200, "application/json", b'{"id":"x"}') as (api, seen):
+            for operation in _VERSION_OPERATIONS.values():
+                tm.fail(operation(api, identifier), has="identifier")
+        tm.that(seen, empty=True)
+
+    def test_connections_are_read_from_their_collection(self) -> None:
+        """A connection keeps its adapter, and the query names no filter."""
+        document = b'{"items":[{"id":"c","adapterType":"rest"}],"hasMore":false}'
+        with self._answering(200, "application/json", document) as (api, seen):
+            tm.that(tm.ok(api.list_connections())[0].adapter_type, eq="rest")
+        tm.that(seen[0][1].partition("?")[0], eq="/ic/api/integration/v1/connections")
+        tm.that(seen[0][1], lacks="q=")
+
+    @staticmethod
     @FlextInfraTestRunner.nodes.mark.parametrize(
         c.ContextScope.OPERATION,
         _CLIENT_OPERATIONS,
@@ -216,7 +400,7 @@ class TestsFlextOracleOicExtension:
     )
     def test_client_operations_fail_when_credentials_incomplete(
         api: FlextOracleOicApi,
-        operation: Callable[[FlextOracleOicApi], p.Result[None]],
+        operation: Callable[[FlextOracleOicApi], p.Result[bool]],
     ) -> None:
         """Client-backed operations return a failure result (never raise).
 

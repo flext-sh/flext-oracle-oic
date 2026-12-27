@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Self
+from urllib.parse import quote
 
 from flext_api import FlextApi, FlextApiSettings
 from flext_auth import FlextAuthClientCredentials
@@ -111,71 +112,58 @@ class FlextOracleOicClient:
         self,
         integration_id: str,
         schedule_config: t.JsonMapping,
-    ) -> t.JsonMapping:
-        """Execute the scheduled orchestration pattern for an integration.
+    ) -> p.Result[bool]:
+        """Run a scheduled integration now.
 
         Args:
-            integration_id: Identifier of the target integration.
-            schedule_config: Schedule configuration sent to the OIC schedules
-                endpoint.
+            integration_id: Composite identifier, ``CODE|01.00.0000``.
+            schedule_config: Fields of the schedule job, such as ``parameters``.
 
         Returns:
-            The OIC response payload for the schedule request. The underlying
-            result is unwrapped, so a failed request raises ``RuntimeError``.
+            Result holding ``True`` when the service accepts the run.
 
         """
-        endpoint = f"/integrations/{integration_id}/schedules"
-        result = self.make_request(
+        return self.submit_integration(
             c.OracleOic.API.Method.POST,
-            endpoint,
-            json=schedule_config,
+            integration_id,
+            "/schedule/jobs",
+            json={**schedule_config, "action": "NOW"},
         )
-        return result.unwrap()
 
     def fetch_connections(
-        self,
-        type_filter: Sequence[str] | None = None,
-        page_size: int = 100,
+        self, page_size: int = 100
     ) -> p.Result[Sequence[t.JsonMapping]]:
         """Fetch adapter connections from OIC.
 
         Args:
-            type_filter: Adapter types to filter on; all connections when
-                omitted.
             page_size: Number of records requested per page.
 
         Returns:
             Result wrapping the collected connection records.
 
         """
-        params: t.MutableStrMapping = {}
-        if type_filter:
-            params["q"] = f"adapterType in ({','.join(type_filter)})"
-        return self.paginate_request("/connections", page_size=page_size, params=params)
+        return self.paginate_request("/connections", page_size=page_size)
 
     def fetch_integrations(
         self,
-        status_filter: Sequence[str] | None = None,
+        status_filter: c.OracleOic.Integration.Status | None = None,
         page_size: int = 100,
     ) -> p.Result[Sequence[t.JsonMapping]]:
         """Fetch integration flows from OIC.
 
         Args:
-            status_filter: Integration statuses to filter on; all integrations
-                when omitted.
+            status_filter: The one status to filter on; all integrations when
+                omitted.
             page_size: Number of records requested per page.
 
         Returns:
             Result wrapping the collected integration records.
 
         """
-        params: t.MutableStrMapping = {}
-        if status_filter:
-            params["q"] = f"status in ({','.join(status_filter)})"
         return self.paginate_request(
             "/integrations",
             page_size=page_size,
-            params=params,
+            params={"q": f"{{status: '{status_filter}'}}"} if status_filter else None,
         )
 
     def fetch_lookups(
@@ -250,28 +238,129 @@ class FlextOracleOicClient:
             The response of any status, or the credential or transport failure.
 
         """
-        options = request_kwargs or {}
-        instance = self.connection_config.integration_instance
-        scoped = {"integrationInstance": instance} if instance else {}
         return (
-            u.Api.RequestUtils
-            .extract_query_params(request_kwargs)
-            .flat_map(
-                lambda params: r[p.Api.HttpRequest].from_validation(
-                    {
-                        "method": method.upper(),
-                        "url": endpoint,
-                        "body": json,
-                        "headers": options.get("headers") or {},
-                        "query_params": {**scoped, **params},
-                        "timeout": options.get("timeout"),
-                    },
-                    m.Api.HttpRequest,
-                )
-            )
+            self
+            ._prepare(method, endpoint, json, request_kwargs)
             .flat_map(self._api.request)
             .map_error(lambda error: f"Request failed: {error}")
         )
+
+    def _prepare(
+        self,
+        method: str,
+        endpoint: str,
+        json: t.JsonMapping | None = None,
+        request_kwargs: t.Api.RequestKwargs | None = None,
+    ) -> p.Result[p.Api.HttpRequest]:
+        """Name the service instance and validate one request.
+
+        Returns:
+            The request, or the reason why it is not one.
+
+        """
+        options = request_kwargs or {}
+        instance = self.connection_config.integration_instance
+        scoped = {"integrationInstance": instance} if instance else {}
+        return u.Api.RequestUtils.extract_query_params(request_kwargs).flat_map(
+            lambda params: r[p.Api.HttpRequest].from_validation(
+                {
+                    "method": method.upper(),
+                    "url": endpoint,
+                    "body": json,
+                    "headers": options.get("headers") or {},
+                    "query_params": {**scoped, **params},
+                    "timeout": options.get("timeout"),
+                },
+                m.Api.HttpRequest,
+            )
+        )
+
+    def request_integration(
+        self,
+        method: str,
+        integration_id: str,
+        json: t.JsonMapping | None = None,
+        headers: t.StrMapping | None = None,
+    ) -> p.Result[t.JsonMapping]:
+        """Make one request that Oracle answers with the integration.
+
+        Args:
+            method: HTTP method name.
+            integration_id: Composite identifier, ``CODE|01.00.0000``; the
+                separator is encoded here.
+            json: Optional JSON payload.
+            headers: Optional headers of this request.
+
+        Returns:
+            Result wrapping the document of the integration, or why there is none.
+
+        """
+        return (
+            self
+            ._integration_path(integration_id)
+            .flat_map(
+                lambda path: self.make_request(
+                    method,
+                    path,
+                    json=json,
+                    request_kwargs={"headers": dict(headers or {})},
+                )
+            )
+            .flat_map(
+                lambda answer: (
+                    r[t.JsonMapping].ok(answer)
+                    if answer.get("id")
+                    else r[t.JsonMapping].fail("The answer describes no integration")
+                )
+            )
+        )
+
+    def submit_integration(
+        self,
+        method: str,
+        integration_id: str,
+        resource: str = "",
+        json: t.JsonMapping | None = None,
+    ) -> p.Result[bool]:
+        """Ask for an operation that Oracle answers with a status and no document.
+
+        Args:
+            method: HTTP method name.
+            integration_id: Composite identifier, ``CODE|01.00.0000``.
+            resource: Path below the integration, or nothing for itself.
+            json: Optional JSON payload.
+
+        Returns:
+            Result holding ``True`` for a 2xx status, or the reason of the refusal.
+            A web page, such as a sign-in form, is not the service.
+
+        """
+        return (
+            self
+            ._integration_path(integration_id)
+            .flat_map(lambda path: self._prepare(method, f"{path}{resource}", json))
+            .flat_map(self._api.client.request_wire)
+            .flat_map(
+                lambda answer: (
+                    r[bool].ok(value=True)
+                    if HTTPStatus.OK <= answer.status_code < HTTPStatus.MULTIPLE_CHOICES
+                    and "html" not in answer.headers.get("content-type", "").lower()
+                    else r[bool].fail(f"OIC did not accept: {answer.status_code}")
+                )
+            )
+        )
+
+    @staticmethod
+    def _integration_path(integration_id: str) -> p.Result[str]:
+        """Address one integration version.
+
+        Returns:
+            The path, or the refusal of an identifier that names another resource.
+
+        """
+        if not integration_id.strip().strip("."):
+            return r[str].fail("The integration identifier is empty")
+        return r[str].ok(f"/integrations/{quote(integration_id, safe='')}")
 
     def paginate_request(
         self,

@@ -100,15 +100,15 @@ class FlextOracleOicApi(FlextOracleOicService):
         self,
         integration_id: str,
         schedule_config: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Execute the scheduled orchestration pattern.
+    ) -> p.Result[bool]:
+        """Run a scheduled integration now.
 
         Args:
             integration_id: The integration identifier.
-            schedule_config: Schedule configuration.
+            schedule_config: Fields of the schedule job, such as ``parameters``.
 
         Returns:
-            Result wrapping the scheduled orchestration execution output.
+            Result holding ``True`` when the service accepts the run.
 
         """
         return self._service.execute_scheduled_orchestration(

@@ -109,6 +109,12 @@ class TestsFlextOracleOicExtClient:
             )
             tm.ok(client.fetch_packages(), eq=[{"id": "one"}])
             tm.ok(client.fetch_lookups(), eq=[{"id": "one"}])
+            configured = c.OracleOic.Integration.Status.CONFIGURED
+            tm.ok(client.fetch_integrations(configured), eq=[{"id": "one"}])
+            tm.that(
+                parse_qs(seen[-1][1].partition("?")[2])["q"],
+                eq=["{status: 'CONFIGURED'}"],
+            )
             query = {"q": "{name: 'a&b'}", "limit": "5"}
             tm.ok(client.make_request("GET", "/x", request_kwargs={"params": query}))
             tm.fail(client.make_request("GET", f"{other}/x"), has="401")
@@ -118,6 +124,7 @@ class TestsFlextOracleOicExtClient:
                 "/oauth/token",
                 "/ic/api/integration/v1/packages",
                 "/ic/api/integration/v1/lookups",
+                "/ic/api/integration/v1/integrations",
                 "/ic/api/integration/v1/x",
             ],
         )

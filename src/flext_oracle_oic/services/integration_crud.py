@@ -11,24 +11,11 @@ from __future__ import annotations
 
 from collections.abc import MutableSequence, Sequence
 
-from flext_oracle_oic import FlextOracleOicClient, FlextOracleOicServiceBase, c, m, p, r
+from flext_oracle_oic import FlextOracleOicServiceBase, c, m, p, r
 
 
 class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
     """Mixin providing integration CRUD operations for FlextOracleOicService facade."""
-
-    def _get_client_or_fail(self) -> p.Result[FlextOracleOicClient]:
-        """Resolve the API client or return a pre-failed result.
-
-        Returns:
-            r containing the client value, or a failure result.
-
-        """
-        client_result = self._get_client()
-        if client_result.failure:
-            error_msg = client_result.error or "Client initialization failed"
-            return r[FlextOracleOicClient].fail(error_msg)
-        return client_result
 
     def _fetch_integration_impl(
         self,
@@ -43,25 +30,16 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
             Result wrapping the matching integration information.
 
         """
-        client_result = self._get_client_or_fail()
+        client_result = self._get_client()
         if client_result.failure:
             return r[p.OracleOic.OICIntegrationInfo].from_failure(client_result)
-        client = client_result.value
-        integrations_result = client.fetch_integrations()
-        if integrations_result.failure:
-            error_msg = integrations_result.error or "Failed to get integrations"
-            return r[p.OracleOic.OICIntegrationInfo].fail(error_msg)
-        integrations_list = integrations_result.value
-        integration_data = next(
-            (item for item in integrations_list if item.get("id") == integration_id),
-            None,
+        integration_result = client_result.value.request_integration(
+            c.OracleOic.API.Method.GET, integration_id
         )
-        if not integration_data:
-            return r[p.OracleOic.OICIntegrationInfo].fail(
-                f"Integration {integration_id} not found",
-            )
+        if integration_result.failure:
+            return r[p.OracleOic.OICIntegrationInfo].from_failure(integration_result)
         integration = self._build_integration_info(
-            integration_data,
+            integration_result.value,
             fallback_id=integration_id,
             default_status=c.OracleOic.Connection.Status.UNKNOWN,
         )
@@ -96,15 +74,11 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
             Result holding ``True`` when the delete request succeeds.
 
         """
-        client_result = self._get_client_or_fail()
-        if client_result.failure:
-            return r[bool].from_failure(client_result)
-        client = client_result.value
-        delete_result = client.make_request("DELETE", f"/integrations/{integration_id}")
-        if delete_result.failure:
-            error_msg = delete_result.error or "Failed to delete integration"
-            return r[bool].fail(error_msg)
-        return r[bool].ok(value=True)
+        return self._get_client().flat_map(
+            lambda client: client.submit_integration(
+                c.OracleOic.API.Method.DELETE, integration_id
+            )
+        )
 
     def delete_integration(self, integration_id: str) -> p.Result[bool]:
         """Delete an Oracle OIC integration.
@@ -124,26 +98,20 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
 
     def _list_connections_impl(
         self,
-        type_filter: Sequence[str] | None,
     ) -> p.Result[Sequence[p.OracleOic.OICConnectionInfo]]:
         """Core implementation for list_connections.
-
-        Args:
-            type_filter: Adapter types to filter on; all connections when
-                omitted.
 
         Returns:
             Result wrapping the connection information list.
 
         """
-        client_result = self._get_client_or_fail()
+        client_result = self._get_client()
         if client_result.failure:
             return r[Sequence[p.OracleOic.OICConnectionInfo]].from_failure(
                 client_result,
             )
         client = client_result.value
         connections_result = client.fetch_connections(
-            type_filter=type_filter,
             page_size=c.DEFAULT_PAGE_SIZE,
         )
         if connections_result.failure:
@@ -166,22 +134,15 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
             connections.append(connection)
         return r[Sequence[p.OracleOic.OICConnectionInfo]].ok(connections)
 
-    def list_connections(
-        self,
-        type_filter: Sequence[str] | None = None,
-    ) -> p.Result[Sequence[p.OracleOic.OICConnectionInfo]]:
+    def list_connections(self) -> p.Result[Sequence[p.OracleOic.OICConnectionInfo]]:
         """List Oracle OIC connections.
-
-        Args:
-            type_filter: Adapter types to filter on; all connections when
-                omitted.
 
         Returns:
             Result wrapping the connection information list.
 
         """
         try:
-            return self._list_connections_impl(type_filter=type_filter)
+            return self._list_connections_impl()
         except c.EXC_NETWORK_TYPE as e:
             self.logger.exception("Failed to list connections")
             return r[Sequence[p.OracleOic.OICConnectionInfo]].fail_op(
