@@ -17,7 +17,7 @@ from queue import SimpleQueue
 from ssl import PROTOCOL_TLS_SERVER, SSLContext
 from threading import Event, Thread
 from typing import override
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, parse_qsl
 
 from flext_api import FlextApiTransport
 from flext_infra import FlextInfraTestRunner
@@ -79,20 +79,24 @@ class TestsFlextOracleOicExtClient:
             ),
         ],
     )
-    def test_one_token_with_its_scope_serves_every_call(
+    def test_one_token_with_its_scope_serves_every_call_to_the_instance(
         audience: str, scope: str, requested: str
     ) -> None:
-        """The issuer receives the scope and the encoded secret once, for two calls."""
+        """The issuer is asked once, and another host never receives the token."""
         seen: list[tuple[str, str, str | None, str | None, bytes]] = []
+        elsewhere: list[tuple[str, str, str | None, str | None, bytes]] = []
         # RFC 6749, section 2.3.1: "&", "%", "+" and "=" are form-encoded.
         basic = base64.b64encode(b"client-42:a%26b%25c%2Bd%3D").decode()
-        with u.Tests.oic_http_server(
-            f"Basic {basic}",
-            {"grant_type": ["client_credentials"], "scope": [requested]},
-            {"items": [{"id": "one"}]},
-            (200, 200),
-            seen,
-        ) as (base_url, _):
+        with (
+            u.Tests.oic_http_server(
+                f"Basic {basic}",
+                {"grant_type": ["client_credentials"], "scope": [requested]},
+                {"items": [{"id": "one"}]},
+                (200, 200),
+                seen,
+            ) as (base_url, _),
+            u.Tests.oic_http_server("", {}, {}, (200, 200), elsewhere) as (other, _),
+        ):
             client = FlextOracleOicClient(
                 connection_config=m.OracleOic.OICConnectionConfig(base_url=base_url),
                 auth_config=m.OracleOic.OICAuthConfig(
@@ -105,10 +109,20 @@ class TestsFlextOracleOicExtClient:
             )
             tm.ok(client.fetch_packages(), eq=[{"id": "one"}])
             tm.ok(client.fetch_lookups(), eq=[{"id": "one"}])
+            query = {"q": "{name: 'a&b'}", "limit": "5"}
+            tm.ok(client.make_request("GET", "/x", request_kwargs={"params": query}))
+            tm.fail(client.make_request("GET", f"{other}/x"), has="401")
         tm.that(
             [request[1].partition("?")[0] for request in seen],
-            eq=["/oauth/token", "/ic/api/v1/packages", "/ic/api/v1/lookups"],
+            eq=[
+                "/oauth/token",
+                "/ic/api/v1/packages",
+                "/ic/api/v1/lookups",
+                "/ic/api/v1/x",
+            ],
         )
+        tm.that(dict(parse_qsl(seen[-1][1].partition("?")[2])), eq=query)
+        tm.that([request[1:3] for request in elsewhere], eq=[("/x", None)])
 
     @staticmethod
     @contextmanager

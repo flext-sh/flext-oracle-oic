@@ -80,7 +80,8 @@ auth_config = m.OracleOic.OICAuthConfig.model_validate(
 
 - `oauth_client_id` (required): OAuth2 client identifier from Oracle IDCS
 - `oauth_client_secret` (required): OAuth2 client secret (SecretStr type)
-- `oauth_token_url` (required): OAuth2 token endpoint URL
+- `oauth_token_url` (required): OAuth2 token endpoint URL, `https` outside the loopback
+  interface; `FlextOracleOicClient` refuses any other with a validation error
 - `oauth_client_aud`: audience of the OIC instance; when set, the requested scope is
   `<audience>:443urn:opc:resource:consumer::all <audience>:443/ic/api/`
 - `oauth_scope`: scope requested without an audience; empty means
@@ -161,7 +162,8 @@ Based on the actual Pydantic models implementation:
   validator is declared there. Construction is not a connectivity check.
 - **oauth_client_id**: Must be provided if auth settings is used
 - **oauth_client_secret**: Must be provided if auth settings is used
-- **oauth_token_url**: Must be provided if auth settings is used
+- **oauth_token_url**: Must be provided if auth settings is used; the client also requires
+  `https` outside the loopback interface
 - **request_timeout**: Must be positive integer (if specified)
 
 ## Current Implementation Limitations
