@@ -13,8 +13,10 @@ from contextlib import contextmanager
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from queue import SimpleQueue
 from ssl import PROTOCOL_TLS_SERVER, SSLContext
 from threading import Event, Thread
+from typing import override
 from urllib.parse import parse_qs
 
 from flext_api import FlextApiTransport
@@ -110,19 +112,35 @@ class TestsFlextOracleOicExtClient:
 
     @staticmethod
     @contextmanager
-    def _instance(release: Event, tls: SSLContext | None) -> Generator[str]:
-        """Serve an OIC instance that holds ``/slow`` until ``release`` is set.
+    def _connected(
+        closed: SimpleQueue[int], tls: SSLContext | None, *, verify: bool
+    ) -> Generator[FlextOracleOicClient]:
+        """Connect a client to a token issuer and an instance of their own.
+
+        The instance never answers ``/slow``, and tells ``closed`` how many requests
+        each finished connection served.
 
         Yields:
-            The base URL of the instance.
+            The client, not yet entered.
 
         """
+        release = Event()
 
         class Handler(BaseHTTPRequestHandler):
-            """Instance that accepts any bearer token."""
+            """Instance that accepts any bearer token and keeps connections open."""
+
+            protocol_version = "HTTP/1.1"
+            served = 0
+
+            @override
+            def finish(self) -> None:
+                """Report the connection once its peer closed it."""
+                super().finish()
+                closed.put(self.served)
 
             def do_GET(self) -> None:
                 """Answer with an empty JSON object, late when asked."""
+                self.served += 1
                 if self.path.endswith("/slow"):
                     release.wait(10)
                     return
@@ -132,13 +150,35 @@ class TestsFlextOracleOicExtClient:
                 self.end_headers()
                 self.wfile.write(b"{}")
 
-        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        basic = base64.b64encode(b"client-42:value").decode()
+        form = {
+            "grant_type": ["client_credentials"],
+            "scope": [c.OracleOic.CONSUMER_SCOPE],
+        }
+        with (
+            u.Tests.oic_http_server(f"Basic {basic}", form, {}, (200, 200), []) as (
+                issuer,
+                _,
+            ),
+            ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server,
+        ):
             if tls is not None:
                 server.socket = tls.wrap_socket(server.socket, server_side=True)
             Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
             scheme = "http" if tls is None else "https"
             try:
-                yield f"{scheme}://127.0.0.1:{server.server_port}"
+                yield FlextOracleOicClient(
+                    connection_config=m.OracleOic.OICConnectionConfig(
+                        base_url=f"{scheme}://127.0.0.1:{server.server_port}",
+                        verify_ssl=verify,
+                        request_timeout=1,
+                    ),
+                    auth_config=m.OracleOic.OICAuthConfig(
+                        oauth_client_id="client-42",
+                        oauth_client_secret=t.SecretStr("value"),
+                        oauth_token_url=f"{issuer}/oauth/token",
+                    ),
+                )
             finally:
                 release.set()
                 server.shutdown()
@@ -192,34 +232,23 @@ class TestsFlextOracleOicExtClient:
         failure: str | None,
     ) -> None:
         """``verify_ssl`` and ``request_timeout`` govern the calls to the instance."""
-        basic = base64.b64encode(b"client-42:value").decode()
-        form = {
-            "grant_type": ["client_credentials"],
-            "scope": [c.OracleOic.CONSUMER_SCOPE],
-        }
         tls = self._self_signed(tmp_path) if signed else None
-        with (
-            u.Tests.oic_http_server(f"Basic {basic}", form, {}, (200, 200), []) as (
-                issuer,
-                _,
-            ),
-            self._instance(Event(), tls) as base_url,
-            FlextOracleOicClient(
-                connection_config=m.OracleOic.OICConnectionConfig(
-                    base_url=base_url, verify_ssl=verify, request_timeout=1
-                ),
-                auth_config=m.OracleOic.OICAuthConfig(
-                    oauth_client_id="client-42",
-                    oauth_client_secret=t.SecretStr("value"),
-                    oauth_token_url=f"{issuer}/oauth/token",
-                ),
-            ) as client,
-        ):
+        with self._connected(SimpleQueue(), tls, verify=verify) as client:
             result = client.make_request("GET", endpoint)
         if failure is None:
             tm.ok(result, eq={})
         else:
             tm.fail(result, has=failure)
+
+    def test_each_context_uses_one_connection_and_closes_it(self) -> None:
+        """The calls of one ``with`` share a connection that ends with it."""
+        closed: SimpleQueue[int] = SimpleQueue()
+        with self._connected(closed, None, verify=True) as client:
+            for _ in range(2):
+                with client:
+                    tm.ok(client.make_request("GET", "/first"))
+                    tm.ok(client.make_request("GET", "/second"))
+                tm.that(closed.get(timeout=1), eq=2)
 
     @staticmethod
     def test_an_unsupported_method_is_a_failure(client: FlextOracleOicClient) -> None:
@@ -254,16 +283,6 @@ class TestsFlextOracleOicExtClient:
         """Entering the context returns the client itself for chaining."""
         with client as entered:
             tm.ok(entered is client)
-
-    @staticmethod
-    def test_context_manager_exit_is_idempotent_without_client(
-        client: FlextOracleOicClient,
-    ) -> None:
-        """Exiting with no established API client is a safe no-op, repeatable."""
-        with client:
-            pass
-        with client:
-            pass
 
     @FlextInfraTestRunner.nodes.mark.parametrize(
         ("method", "token_status", "resource_status", "endpoint"),
