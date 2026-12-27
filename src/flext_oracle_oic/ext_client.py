@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableSequence, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Self
 
@@ -47,13 +47,12 @@ class FlextOracleOicClient:
         """
         self.connection_config = connection_config
         self.auth_config = auth_config
-        self.logger = u.fetch_logger(f"{__name__}.{self.__class__.__name__}")
         self._api = FlextApi(
             runtime_settings=FlextApiSettings.model_validate({
                 "Api": {
                     "base_url": (
                         f"{connection_config.base_url.rstrip('/')}"
-                        f"/ic/api/{connection_config.api_version}"
+                        f"{c.OracleOic.API_BASE_PATH}/{connection_config.api_version}"
                     ),
                     "timeout": connection_config.request_timeout,
                     "verify_ssl": connection_config.verify_ssl,
@@ -319,6 +318,8 @@ class FlextOracleOicClient:
 
         """
         options = request_kwargs or {}
+        instance = self.connection_config.integration_instance
+        scoped = {"integrationInstance": instance} if instance else {}
         return (
             u.Api.RequestUtils
             .extract_query_params(request_kwargs)
@@ -329,7 +330,7 @@ class FlextOracleOicClient:
                         "url": endpoint,
                         "body": json,
                         "headers": options.get("headers") or {},
-                        "query_params": params,
+                        "query_params": {**scoped, **params},
                         "timeout": options.get("timeout"),
                     },
                     m.Api.HttpRequest,
@@ -345,7 +346,7 @@ class FlextOracleOicClient:
         page_size: int = 100,
         params: Mapping[str, str] | None = None,
     ) -> p.Result[Sequence[t.JsonMapping]]:
-        """Paginate through OIC API responses, translating network exceptions.
+        """Read every page of one OIC collection.
 
         Args:
             endpoint: Endpoint path relative to the OIC base URL.
@@ -356,56 +357,72 @@ class FlextOracleOicClient:
             Result wrapping all collected records.
 
         """
-        try:
-            return self._paginate_request(endpoint, page_size, params)
-        except c.EXC_NETWORK_TYPE as exc:
-            error_msg = f"OIC pagination failed: {exc}"
-            self.logger.exception(error_msg)
-            return r[Sequence[t.JsonMapping]].fail(error_msg, exception=exc)
+        records: list[t.JsonMapping] = []
+        for page in self.read_pages(endpoint, page_size, params):
+            if page.failure:
+                return page
+            records.extend(page.value)
+        return r[Sequence[t.JsonMapping]].ok(records)
 
-    def _paginate_request(
+    def read_pages(
         self,
         endpoint: str,
-        page_size: int,
-        params: Mapping[str, str] | None,
-    ) -> p.Result[Sequence[t.JsonMapping]]:
-        """Paginate through OIC API responses without exception translation.
+        page_size: int = 100,
+        params: Mapping[str, str] | None = None,
+    ) -> Iterator[p.Result[Sequence[t.JsonMapping]]]:
+        """Read one OIC collection page by page, so that a caller may stop early.
+
+        The flag of the page decides whether records follow; a page without it
+        ends on a short page. A read that cannot advance is a failure, never a
+        shorter collection.
 
         Args:
             endpoint: Endpoint path relative to the OIC base URL.
             page_size: Number of records requested per page.
             params: Optional query parameters applied to every page request.
 
-        Returns:
-            Result wrapping all collected records.
+        Yields:
+            The records of each page, or the first failure, which is the last.
 
         """
-        all_records: MutableSequence[t.JsonMapping] = []
+        if page_size < c.OracleOic.MIN_PAGE_SIZE:
+            yield r[Sequence[t.JsonMapping]].fail("The page size must be positive")
+            return
         offset = 0
-        base_params: Mapping[str, str] = dict(params) if params else {}
+        previous: Sequence[t.JsonMapping] = ()
         while True:
-            request_params: t.MutableStrMapping = dict(base_params)
-            request_params.update({"offset": str(offset), "limit": str(page_size)})
-            response_result = self.make_request(
+            answer = self.make_request(
                 c.OracleOic.API.Method.GET,
                 endpoint,
-                request_kwargs={"params": request_params},
+                request_kwargs={
+                    "params": {
+                        **(params or {}),
+                        "offset": str(offset),
+                        "limit": str(page_size),
+                    }
+                },
+            ).flat_map(
+                lambda body: r[p.OracleOic.OICPage].from_validation(
+                    body, m.OracleOic.OICPage
+                )
             )
-            if response_result.failure:
-                return r[Sequence[t.JsonMapping]].from_failure(response_result)
-            response_data = response_result.value
-            items_raw = response_data.get("items", [])
-            if not isinstance(items_raw, list):
-                return r[Sequence[t.JsonMapping]].fail("Invalid items format")
-            items: Sequence[t.JsonMapping] = [
-                dict(item) for item in items_raw if isinstance(item, dict)
-            ]
-            all_records.extend(items)
-            has_more = response_data.get("hasMore", False)
-            if not has_more or len(items) < page_size:
-                break
-            offset += page_size
-        return r[Sequence[t.JsonMapping]].ok(all_records)
+            if answer.failure:
+                yield r[Sequence[t.JsonMapping]].from_failure(answer)
+                return
+            page = answer.value
+            more = page.has_more
+            if more is None:
+                more = len(page.items) >= page_size
+            if (more and not page.items) or (page.items and page.items == previous):
+                yield r[Sequence[t.JsonMapping]].fail(
+                    f"The collection does not advance past record {offset}"
+                )
+                return
+            yield r[Sequence[t.JsonMapping]].ok(page.items)
+            if not more:
+                return
+            previous = page.items
+            offset += len(page.items)
 
     def update_integration(
         self,
@@ -439,7 +456,7 @@ class FlextOracleOicClient:
             Result wrapping the parsed mapping.
 
         """
-        if response.error:
+        if response.error or response.status_code >= HTTPStatus.MULTIPLE_CHOICES:
             return r[t.JsonMapping].fail(f"OIC HTTP error: {response.status_code}")
         if response.status_code == HTTPStatus.NO_CONTENT and not response.content:
             return r[t.JsonMapping].ok({"raw_content": ""})

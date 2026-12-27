@@ -90,29 +90,15 @@ class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
         """Test the Oracle OIC connection without exception translation.
 
         Returns:
-            Result holding ``True`` when the OIC health status reports healthy.
+            Result holding ``True`` when the instance answers one integration
+            page to this client, or the reason why it does not.
 
         """
-        client_result = self._get_client()
-        if client_result.failure:
-            error_msg = client_result.error or "Client initialization failed"
-            return r[bool].fail(error_msg)
-        client = client_result.value
-        test_result = client.make_request(
-            c.OracleOic.API.Method.GET,
-            "/ic/api/integration/v1/health",
+        return self._get_client().flat_map(
+            lambda client: next(
+                client.read_pages("/integrations", page_size=c.OracleOic.MIN_PAGE_SIZE)
+            ).map(lambda _page: True)
         )
-        if test_result.failure:
-            error_msg = test_result.error or "Connection test failed"
-            return r[bool].fail(error_msg)
-        result_data = test_result.value
-        status_value = result_data.get("status", "")
-        match status_value:
-            case str():
-                is_connected = status_value.lower() == c.HealthStatus.HEALTHY.value
-            case _:
-                is_connected = False
-        return r[bool].ok(is_connected)
 
 
 __all__: list[str] = ["FlextOracleOicIntegrationLifecycle"]

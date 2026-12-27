@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -116,13 +116,89 @@ class TestsFlextOracleOicExtClient:
             [request[1].partition("?")[0] for request in seen],
             eq=[
                 "/oauth/token",
-                "/ic/api/v1/packages",
-                "/ic/api/v1/lookups",
-                "/ic/api/v1/x",
+                "/ic/api/integration/v1/packages",
+                "/ic/api/integration/v1/lookups",
+                "/ic/api/integration/v1/x",
             ],
         )
         tm.that(dict(parse_qsl(seen[-1][1].partition("?")[2])), eq=query)
         tm.that([request[1:3] for request in elsewhere], eq=[("/x", None)])
+
+    @staticmethod
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        ("pages", "read", "offsets", "failure"),
+        [
+            ([("ab", True), ("c", False)], ["ab", "c"], [0, 2], None),
+            ([("abcd", None), ("e", None)], ["abcd", "e"], [0, 4], None),
+            ([("abcdef", None), ("g", None)], ["abcdef", "g"], [0, 6], None),
+            ([("abcd", None), ("", None)], ["abcd", ""], [0, 4], None),
+            ([("", False)], [""], [0], None),
+            ([("ab", True), ("", True)], ["ab"], [0, 2], "does not advance"),
+            ([("ab", True), ("ab", True)], ["ab"], [0, 2], "does not advance"),
+            ([("ab", "false")], [], [0], "hasMore"),
+            ([(None, False)], [], [0], "items"),
+        ],
+    )
+    def test_a_collection_is_read_whole_or_fails(
+        pages: Sequence[tuple[str | None, bool | str | None]],
+        read: Sequence[str],
+        offsets: Sequence[int],
+        failure: str | None,
+    ) -> None:
+        """The flag of the page decides, in both published spellings."""
+        script: list[t.JsonValue] = []
+        for ids, more in pages:
+            spelling = "has-more" if script else "hasMore"
+            page: t.JsonDict = {} if more is None else {spelling: more}
+            script.append(
+                page if ids is None else {**page, "items": [{"id": one} for one in ids]}
+            )
+        seen: list[tuple[str, str, str | None, str | None, bytes]] = []
+        basic = base64.b64encode(b"client-42:secret").decode()
+        form = {
+            "grant_type": ["client_credentials"],
+            "scope": [c.OracleOic.CONSUMER_SCOPE],
+        }
+        with u.Tests.oic_http_server(
+            f"Basic {basic}", form, {"pages": script}, (200, 200), seen
+        ) as (base_url, _):
+            client = FlextOracleOicClient(
+                connection_config=m.OracleOic.OICConnectionConfig(
+                    base_url=base_url, integration_instance="service-1"
+                ),
+                auth_config=m.OracleOic.OICAuthConfig(
+                    oauth_client_id="client-42",
+                    oauth_client_secret=t.SecretStr("secret"),
+                    oauth_token_url=f"{base_url}/oauth/token",
+                ),
+            )
+            answers = list(client.read_pages("/scripted", page_size=4))
+        tm.that(
+            [
+                "".join(str(item["id"]) for item in answer.value)
+                for answer in answers
+                if answer.success
+            ],
+            eq=read,
+        )
+        if failure is not None:
+            tm.fail(answers[-1], has=failure)
+        tm.that(
+            [parse_qs(request[1].partition("?")[2]) for request in seen[1:]],
+            eq=[
+                {
+                    "integrationInstance": ["service-1"],
+                    "offset": [str(offset)],
+                    "limit": ["4"],
+                }
+                for offset in offsets
+            ],
+        )
+
+    @staticmethod
+    def test_a_page_size_below_one_is_refused(client: FlextOracleOicClient) -> None:
+        """A size that cannot advance fails before any request."""
+        tm.fail(client.paginate_request("/packages", page_size=0), has="page size")
 
     @staticmethod
     @contextmanager
@@ -307,6 +383,7 @@ class TestsFlextOracleOicExtClient:
             ("DELETE", 200, 204, "/probe"),
             ("GET", 401, 200, "/probe"),
             ("GET", 200, 403, "/probe"),
+            ("GET", 200, 302, "/probe"),
             ("GET", 200, 200, "/invalid-json"),
             ("GET", 200, 200, "/binary"),
             ("GET", 200, 200, "/disconnect"),
@@ -374,7 +451,10 @@ class TestsFlextOracleOicExtClient:
 
         tm.that(
             seen[1][:2],
-            eq=(method, f"/ic/api/{c.OracleOic.DEFAULT_API_VERSION}{endpoint}"),
+            eq=(
+                method,
+                f"/ic/api/integration/{c.OracleOic.DEFAULT_API_VERSION}{endpoint}",
+            ),
         )
         tm.that(seen[1][2], eq=f"Bearer {access_value}")
         tm.that(seen[1][3], eq="application/json")

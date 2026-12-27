@@ -23,6 +23,7 @@ class FlextOracleOicConstantsValues:
     (``c.OracleOic``).
     """
 
+    API_BASE_PATH: ClassVar[str] = "/ic/api/integration"
     CONSUMER_SCOPE: ClassVar[str] = "urn:opc:resource:consumer::all"
     DEFAULT_API_VERSION: ClassVar[str] = "v1"
     DEFAULT_PAGE_SIZE: ClassVar[int] = 100
@@ -104,7 +105,6 @@ class FlextOracleOicConstantsValues:
         HEADER_CONTENT_TYPE: ClassVar[str] = "Content-Type"
         HEADER_AUTHORIZATION: ClassVar[str] = "Authorization"
         HEADER_ACCEPT: ClassVar[str] = "Accept"
-        ENDPOINT_HEALTH: ClassVar[str] = "/ic/api/integration/v1/health"
         HTTP_STATUS_OK: ClassVar[int] = 200
 
         @unique

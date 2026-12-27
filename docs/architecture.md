@@ -161,6 +161,8 @@ The public s alias names FlextOracleOicService, not a settings class.
 - Request/response handling with basic error management
 - OAuth2 bearer token issued, reused and renewed by `FlextAuthClientCredentials` of
   `flext-auth`; this package only composes the scope of the instance
+- `read_pages()` yields a collection page by page and `paginate_request()` collects it;
+  a read that cannot advance is a failure, never a shorter collection
 
 **HTTP Boundary**
 
