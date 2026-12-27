@@ -28,7 +28,6 @@ class FlextOracleOicModelsConfig:
         api: Mapping[str, JsonValue]
         integration: Mapping[str, JsonValue]
         validation: Mapping[str, JsonValue]
-        monitoring: Mapping[str, JsonValue]
 
 
 __all__: list[str] = ["FlextOracleOicModelsConfig"]

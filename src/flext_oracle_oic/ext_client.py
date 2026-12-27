@@ -107,73 +107,6 @@ class FlextOracleOicClient:
             return f"{resource_aud} {audience}:443/ic/api/"
         return auth_config.oauth_scope or c.OracleOic.CONSUMER_SCOPE
 
-    def create_connection(
-        self,
-        connection_data: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Create a connection in OIC.
-
-        Args:
-            connection_data: Connection payload sent to the OIC connections
-                endpoint.
-
-        Returns:
-            Result wrapping the created connection payload.
-
-        """
-        json_data = u.json_dict_adapter().validate_python(connection_data)
-        return self.make_request(
-            c.OracleOic.API.Method.POST,
-            "/connections",
-            json=json_data,
-        )
-
-    def create_integration(
-        self,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Create an integration in OIC.
-
-        Args:
-            integration_data: Integration payload sent to the OIC integrations
-                endpoint.
-
-        Returns:
-            Result wrapping the created integration payload.
-
-        """
-        return self.make_request(
-            c.OracleOic.API.Method.POST,
-            "/integrations",
-            json=integration_data,
-        )
-
-    def execute_file_transfer(
-        self,
-        integration_id: str,
-        file_config: t.JsonMapping,
-    ) -> t.JsonMapping:
-        """Execute the file transfer pattern for an integration.
-
-        Args:
-            integration_id: Identifier of the target integration.
-            file_config: File transfer configuration sent to the OIC files
-                endpoint.
-
-        Returns:
-            The OIC response payload for the file transfer request. The
-            underlying result is unwrapped, so a failed request raises
-            ``RuntimeError``.
-
-        """
-        endpoint = f"/integrations/{integration_id}/files"
-        result = self.make_request(
-            c.OracleOic.API.Method.POST,
-            endpoint,
-            json=file_config,
-        )
-        return result.unwrap()
-
     def execute_scheduled_orchestration(
         self,
         integration_id: str,
@@ -423,25 +356,6 @@ class FlextOracleOicClient:
                 return
             previous = page.items
             offset += len(page.items)
-
-    def update_integration(
-        self,
-        integration_id: str,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Update an integration in OIC.
-
-        Args:
-            integration_id: Identifier of the target integration.
-            integration_data: Updated integration payload.
-
-        Returns:
-            Result wrapping the updated integration payload.
-
-        """
-        endpoint = f"/integrations/{integration_id}"
-        json_data = u.json_dict_adapter().validate_python(integration_data)
-        return self.make_request(c.OracleOic.API.Method.PUT, endpoint, json=json_data)
 
     @staticmethod
     def _parse_api_response(

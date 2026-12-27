@@ -33,9 +33,6 @@ class TestsFlextOracleOicConfig:
         tm.that(ns.max_retries, eq=c.MAX_RETRY_ATTEMPTS)
         tm.ok(ns.use_ssl)
         tm.ok(ns.verify_ssl)
-        tm.ok(ns.enable_monitoring)
-        tm.ok(ns.enable_enterprise_patterns)
-        tm.ok(ns.enable_orchestration)
         tm.that(ns.oauth_client_id, eq="")
         tm.that(ns.oauth_client_secret, eq="")
         tm.that(ns.oauth_token_url, eq=(f"{c.OracleOic.DEFAULT_BASE_URL}/oauth/token"))
@@ -82,22 +79,6 @@ class TestsFlextOracleOicConfig:
         tm.that(ns.oauth_token_url, eq=c.OracleOic.DEFAULT_TOKEN_URL)
         tm.that(ns.oauth_client_aud, eq="custom_audience")
         tm.that(ns.oauth_scope, eq="custom_scope")
-
-    @staticmethod
-    @FlextInfraTestRunner.nodes.mark.parametrize("enabled", [True, False])
-    def test_feature_flags_reflect_input(*, enabled: bool) -> None:
-        """Extension feature flags reflect exactly the supplied booleans."""
-        ns = FlextOracleOicSettings.model_validate({
-            "OracleOic": {
-                "enable_monitoring": enabled,
-                "enable_enterprise_patterns": enabled,
-                "enable_orchestration": enabled,
-            },
-        }).OracleOic
-
-        tm.that(ns.enable_monitoring is enabled, truth=True)
-        tm.that(ns.enable_enterprise_patterns is enabled, truth=True)
-        tm.that(ns.enable_orchestration is enabled, truth=True)
 
     @staticmethod
     def test_domain_auth_config_masks_secret_but_settings_do_not() -> None:
@@ -210,7 +191,6 @@ class TestsFlextOracleOicConfig:
             "api": {"page_size": page_size},
             "integration": {},
             "validation": {},
-            "monitoring": {},
         }
         payload: t.JsonDict = {"OracleOic": supplied}
         tm.ok(
@@ -247,7 +227,7 @@ class TestsFlextOracleOicConfig:
 
     @staticmethod
     @FlextInfraTestRunner.nodes.mark.parametrize(
-        "domain", ["api", "integration", "validation", "monitoring"]
+        "domain", ["api", "integration", "validation"]
     )
     def test_business_namespace_rejects_invalid_domain_at_load(
         tmp_path: Path,

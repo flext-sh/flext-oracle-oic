@@ -9,6 +9,7 @@
   - [OICAuthConfig](#oicauthconfig)
 - [Available Components](#available-components)
   - [Service Classes (Implementation Status Varies)](#service-classes-implementation-status-varies)
+  - [Operations Oracle Does Not Publish](#operations-oracle-does-not-publish)
   - [Client Components (FLEXT Compliance Issues)](#client-components-flext-compliance-issues)
   - [Data Models](#data-models)
 - [Exception Hierarchy](#exception-hierarchy)
@@ -65,7 +66,7 @@ runtime_settings = FlextOracleOicSettings.model_validate(settings.model_dump())
 
 **Constructor Parameters:**
 
-- `OracleOic` contains the connection, authentication, and feature settings.
+- `OracleOic` contains the connection and authentication settings.
 - Settings are loaded from the environment; domain models validate their ranges.
 - Flat connection or authentication keywords are not the namespaced settings contract.
 
@@ -128,6 +129,15 @@ if features_context["verify_ssl"] != settings.OracleOic.verify_ssl:
 
 **Usage Note**: Current service implementations provide basic structure. Full Oracle OIC
 integration capabilities are in development.
+
+### Operations Oracle Does Not Publish
+
+An operation exists here only with an endpoint in the
+[REST reference of Oracle Integration 3](https://docs.oracle.com/en/cloud/paas/application-integration/rest-api/rest-endpoints.html).
+That reference publishes no health or metrics resource, no file transfer or app-driven
+run under `/integrations/{id}`, and no JSON request that creates or replaces an
+integration or creates a connection. An integration is built in the designer or imported
+as an archive.
 
 ### Client Components (FLEXT Compliance Issues)
 
@@ -205,7 +215,7 @@ reachable instance.
 
 **Oracle OIC Integration Gaps:**
 
-- OAuth, integration CRUD, orchestration, and health-check paths are implemented.
+- OAuth, integration reads and deletion, activation, and scheduled runs are implemented.
 - Their existence does not prove successful operations against a configured Oracle
   instance. Validate credentials, response contracts, and lifecycle behavior through
   the public consumer before claiming network readiness.
@@ -227,7 +237,7 @@ reachable instance.
 
 1. Complete OAuth2/IDCS authentication with Oracle Cloud Identity
 1. Validate existing Oracle OIC REST operations against the configured service.
-1. Verify orchestration and monitoring results through their public contracts.
+1. Verify activation and scheduled runs through their public contracts.
 1. Verify that failed operations preserve their original cause and outcome without
    retry, fallback, or circuit-breaker paths that normalize failure.
 
@@ -235,7 +245,7 @@ reachable instance.
 
 1. Comprehensive testing with real Oracle OIC instances
 1. Contract testing for API compliance
-1. Performance optimization and monitoring
+1. Performance optimization
 1. Complete documentation and examples
 
 ## API Compatibility

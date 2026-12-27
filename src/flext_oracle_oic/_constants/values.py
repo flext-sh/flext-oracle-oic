@@ -7,9 +7,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from enum import StrEnum, unique
-from types import MappingProxyType
 from typing import ClassVar
 
 from flext_core import t
@@ -48,17 +46,6 @@ class FlextOracleOicConstantsValues:
         DEFAULT_VERSION: ClassVar[str] = "01.00.0000"
         DEFAULT_VERSION_FALLBACK: ClassVar[str] = "01.00.0000"
 
-        @unique
-        class Status(StrEnum):
-            """Integration status values."""
-
-            ACTIVATED = "ACTIVATED"
-            DEACTIVATED = "DEACTIVATED"
-            DRAFT = "DRAFT"
-            RUNNING = "RUNNING"
-            STOPPED = "STOPPED"
-            ERROR = "ERROR"
-
     class Connection:
         """Oracle OIC Connection scalar constants."""
 
@@ -74,38 +61,12 @@ class FlextOracleOicConstantsValues:
             ERROR = "ERROR"
             UNKNOWN = "unknown"
 
-    class Monitoring:
-        """Oracle OIC Monitoring scalar constants."""
-
-        COMPONENT_DATABASE: ClassVar[str] = "database"
-        COMPONENT_MESSAGING: ClassVar[str] = "messaging"
-        COMPONENT_INTEGRATION_ENGINE: ClassVar[str] = "integration_engine"
-
-        @unique
-        class HealthStatus(StrEnum):
-            """Health status values."""
-
-            HEALTHY = "healthy"
-            UNHEALTHY = "unhealthy"
-            ERROR = "error"
-            UNKNOWN = "unknown"
-
-        @unique
-        class ComponentStatus(StrEnum):
-            """Component status values."""
-
-            HEALTHY = "healthy"
-            UNHEALTHY = "unhealthy"
-            UNKNOWN = "unknown"
-
     class API:
         """Oracle OIC API scalar constants."""
 
-        HTTP_ERROR_STATUS_THRESHOLD: ClassVar[int] = 400
         HEADER_CONTENT_TYPE: ClassVar[str] = "Content-Type"
         HEADER_AUTHORIZATION: ClassVar[str] = "Authorization"
         HEADER_ACCEPT: ClassVar[str] = "Accept"
-        HTTP_STATUS_OK: ClassVar[int] = 200
 
         @unique
         class Method(StrEnum):
@@ -120,45 +81,9 @@ class FlextOracleOicConstantsValues:
     class OracleOicValidation:
         """Oracle OIC validation scalar constants."""
 
-        MIN_INTEGRATION_NAME_LENGTH: ClassVar[int] = 1
-        MAX_INTEGRATION_NAME_LENGTH: ClassVar[int] = 100
-        INTEGRATION_NAME_RE: ClassVar[t.RegexPattern] = re.compile(
-            r"^[a-zA-Z0-9_\-\s]+$"
-        )
         CLIENT_ID_RE: ClassVar[t.RegexPattern] = re.compile(r"^[a-zA-Z0-9_\-\.]+$")
-        VERSION_PATTERN: ClassVar[t.RegexPattern] = re.compile(
-            r"^\\d{2}\\.\\d{2}\\.\\d{4}$",
-        )
-        VALID_INTEGRATION_STATUSES: ClassVar[frozenset[str]] = frozenset({
-            "ACTIVATED",
-            "DEACTIVATED",
-            "DRAFT",
-            "PUBLISHED",
-            "RUNNING",
-            "STOPPED",
-            "ERROR",
-        })
-        VALID_CONNECTION_TYPES: ClassVar[frozenset[str]] = frozenset({
-            "REST",
-            "SOAP",
-            "DATABASE",
-            "FILE",
-            "FTP",
-            "SFTP",
-        })
-        VALID_CONNECTION_STATUSES: ClassVar[frozenset[str]] = frozenset({
-            "ACTIVE",
-            "INACTIVE",
-            "ERROR",
-            "unknown",
-        })
         MIN_CLIENT_ID_LENGTH: ClassVar[int] = 1
         MIN_CLIENT_SECRET_LENGTH: ClassVar[int] = 8
-        PERFORMANCE_THRESHOLDS: ClassVar[Mapping[str, float]] = MappingProxyType({
-            "response_time_ms": 5000.0,
-            "success_rate": 0.95,
-            "error_rate": 0.05,
-        })
 
     class Cli:
         """Oracle OIC CLI scalar constants."""

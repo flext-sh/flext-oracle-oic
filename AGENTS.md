@@ -9,8 +9,8 @@ Law: `~/.agents/rules/law.md`. Workspace contract: the branch-matched
 
 ## Overview
 
-Oracle Integration Cloud (OIC) extension library — integration CRUD, orchestration,
-monitoring. Base for `flext-tap-oracle-oic` and `flext-target-oracle-oic`.
+Oracle Integration Cloud (OIC) extension library — reads, activation and scheduled runs
+of integrations. Base for `flext-tap-oracle-oic` and `flext-target-oracle-oic`.
 
 ## Structure
 
@@ -18,9 +18,8 @@ monitoring. Base for `flext-tap-oracle-oic` and `flext-target-oracle-oic`.
 src/flext_oracle_oic/
 ├── api.py                # FlextOracleOicApi facade (async context manager)
 ├── ext_client.py         # FlextOracleOicClient
-├── service.py main.py __main__.py
-├── services/             # integration CRUD, lifecycle, orchestration,
-│                         # monitoring, authentication mixins
+├── base.py cli.py __main__.py
+├── services/             # integration CRUD, lifecycle, orchestration mixins
 ├── constants.py typings.py protocols.py models.py utilities.py   # AUTO-GENERATED facets
 └── _utilities/
 ```
@@ -29,9 +28,9 @@ src/flext_oracle_oic/
 
 | Symbol                          | Kind  | Location                       | Role                                                                |
 | ------------------------------- | ----- | ------------------------------ | ------------------------------------------------------------------- |
-| `FlextOracleOicApi`             | class | `api.py`                       | facade: integration CRUD, orchestration, health/metrics, auth/token |
+| `FlextOracleOicApi`             | class | `api.py`                       | facade: integration reads, activation, scheduled runs               |
 | `FlextOracleOicClient`          | class | `ext_client.py`                | OIC REST client                                                     |
-| `FlextOracleOicService`         | class | `service.py`                   | service layer                                                       |
+| `FlextOracleOicService`         | class | `services/facade.py`           | service layer                                                       |
 | `FlextOracleOicIntegrationCrud` | class | `services/integration_crud.py` | CRUD mixin                                                          |
 
 ## Conventions (specific to this package)
@@ -43,8 +42,8 @@ src/flext_oracle_oic/
 
 ## Anti-Patterns / Gotchas
 
-- Authentication lifecycle is separate from the service mixins — go through the facade's
-  auth/token operations.
+- The credential port of `flext-auth` obtains and renews the token; no operation does.
+- An operation exists only with an endpoint in the REST reference of Oracle.
 
 ## Commands
 

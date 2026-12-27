@@ -13,7 +13,6 @@ from flext_oracle_oic._protocols import (
     FlextOracleOicProtocolsBase,
     FlextOracleOicProtocolsConfig,
     FlextOracleOicProtocolsDomain,
-    FlextOracleOicProtocolsFieldValidation,
 )
 
 
@@ -24,7 +23,6 @@ class FlextOracleOicProtocols(FlextAuthProtocols):
         FlextOracleOicProtocolsBase,
         FlextOracleOicProtocolsConfig,
         FlextOracleOicProtocolsDomain,
-        FlextOracleOicProtocolsFieldValidation,
     ):
         """OracleOic domain namespace."""
 

@@ -36,7 +36,7 @@ class FlextOracleOicSettings(FlextSettings):
     )
 
     class OracleOicSettings(m.BaseModel):
-        """Namespaced Oracle OIC connection + OAuth + feature-flag scalars.
+        """Namespaced Oracle OIC connection and OAuth scalars.
 
         Defaults live on the assignment side (checker-visible optional
         constructor parameters).
@@ -62,18 +62,6 @@ class FlextOracleOicSettings(FlextSettings):
             True
         )
         use_ssl: Annotated[bool, m.Field(description="Use TLS transport")] = True
-        enable_monitoring: Annotated[
-            bool,
-            m.Field(description="Enable monitoring client"),
-        ] = True
-        enable_enterprise_patterns: Annotated[
-            bool,
-            m.Field(description="Enable enterprise patterns"),
-        ] = True
-        enable_orchestration: Annotated[
-            bool,
-            m.Field(description="Enable orchestration operations"),
-        ] = True
         oauth_client_id: Annotated[
             str,
             m.Field(description="IDCS OAuth2 client ID"),

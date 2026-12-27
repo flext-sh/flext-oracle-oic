@@ -29,12 +29,9 @@ class FlextOracleOicApi(FlextOracleOicService):
     - `u.fetch_logger(...)` / `p.Logger`: Structured logging for OIC operations
 
     Provides unified access to all Oracle OIC functionality:
-    - Integration lifecycle management (create, update, delete, activate)
-    - Authentication and authorization (OAuth2, IDCS)
-    - Connection testing and health monitoring
-    - Integration pattern execution (app-driven, scheduled, file transfer)
-    - Enterprise orchestration patterns (Message Router, Scatter-Gather)
-    - Monitoring and observability
+    - Integration records (list, get, delete) and connections
+    - Integration lifecycle (activate, deactivate) and scheduled runs
+    - Connection testing
     """
 
     def __init__(self, settings: FlextOracleOicSettings | None = None) -> None:
@@ -99,42 +96,6 @@ class FlextOracleOicApi(FlextOracleOicService):
         return self._service.execute(**kwargs)
 
     @override
-    def execute_app_driven_orchestration(
-        self,
-        integration_id: str,
-        payload: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Execute the app-driven orchestration pattern.
-
-        Args:
-            integration_id: The integration identifier.
-            payload: Orchestration payload data.
-
-        Returns:
-            Result wrapping the orchestration execution output.
-
-        """
-        return self._service.execute_app_driven_orchestration(integration_id, payload)
-
-    @override
-    def execute_file_transfer(
-        self,
-        integration_id: str,
-        file_config: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Execute the file transfer pattern.
-
-        Args:
-            integration_id: The integration identifier.
-            file_config: File transfer configuration.
-
-        Returns:
-            Result wrapping the file transfer execution output.
-
-        """
-        return self._service.execute_file_transfer(integration_id, file_config)
-
-    @override
     def execute_scheduled_orchestration(
         self,
         integration_id: str,
@@ -189,20 +150,9 @@ class FlextOracleOicApi(FlextOracleOicService):
 
         """
         return r[t.JsonMapping].ok({
-            "enable_monitoring": self._oic_config.OracleOic.enable_monitoring,
             "use_ssl": self._oic_config.OracleOic.use_ssl,
             "verify_ssl": self._oic_config.OracleOic.verify_ssl,
         })
-
-    @override
-    def fetch_health_status(self) -> p.Result[t.JsonMapping]:
-        """Fetch the Oracle OIC health status.
-
-        Returns:
-            Result wrapping the health status information.
-
-        """
-        return self._service.fetch_health_status()
 
     @override
     def fetch_integration(
@@ -221,16 +171,6 @@ class FlextOracleOicApi(FlextOracleOicService):
         return self._service.fetch_integration(integration_id)
 
     @override
-    def fetch_performance_metrics(self) -> p.Result[t.JsonMapping]:
-        """Fetch Oracle OIC performance metrics.
-
-        Returns:
-            Result wrapping the performance metrics.
-
-        """
-        return self._service.fetch_performance_metrics()
-
-    @override
     def list_integrations(self) -> p.Result[Sequence[p.OracleOic.OICIntegrationInfo]]:
         """List all Oracle OIC integrations.
 
@@ -241,16 +181,6 @@ class FlextOracleOicApi(FlextOracleOicService):
         return self._service.list_integrations()
 
     @override
-    def refresh_auth_token(self) -> p.Result[str]:
-        """Refresh the OAuth2 authentication token.
-
-        Returns:
-            Result wrapping the new access token.
-
-        """
-        return self._service.refresh_auth_token()
-
-    @override
     def test_connection(self) -> p.Result[bool]:
         """Test the connection to the Oracle OIC instance.
 
@@ -259,37 +189,6 @@ class FlextOracleOicApi(FlextOracleOicService):
 
         """
         return self._service.test_connection()
-
-    @override
-    def update_integration(
-        self,
-        integration_id: str,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[p.OracleOic.OICIntegrationInfo]:
-        """Update an existing Oracle OIC integration.
-
-        Args:
-            integration_id: The integration identifier.
-            integration_data: Updated integration configuration.
-
-        Returns:
-            Result wrapping the updated integration information.
-
-        """
-        return self._service.update_integration(integration_id, integration_data)
-
-    @override
-    def validate_auth_token(self, token: str) -> p.Result[bool]:
-        """Validate an OAuth2 authentication token.
-
-        Args:
-            token: Token to validate.
-
-        Returns:
-            Result holding the validation verdict.
-
-        """
-        return self._service.validate_auth_token(token)
 
 
 oracle_oic: FlextOracleOicApi
