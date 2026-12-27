@@ -47,6 +47,12 @@ class FlextOracleOicSettings(FlextSettings):
             m.Field(description="Oracle OIC instance base URL"),
         ] = "https://localhost.integration.ocp.oraclecloud.com"
         api_version: Annotated[str, m.Field(description="OIC REST API version")] = "v1"
+        integration_instance: Annotated[
+            str,
+            m.Field(
+                description="Service instance name, required by Oracle Integration 3"
+            ),
+        ] = ""
         request_timeout: Annotated[
             int,
             m.Field(description="Request timeout in seconds"),

@@ -59,7 +59,10 @@ connection_config = m.OracleOic.OICConnectionConfig.model_validate(
 **Available Parameters:**
 
 - `base_url` (required): Oracle OIC instance URL
-- `api_version`: API version from `settings.OracleOic.api_version`
+- `api_version`: API version from `settings.OracleOic.api_version`; the client calls
+  `<base_url>/ic/api/integration/<api_version>`
+- `integration_instance`: service instance name, sent as `integrationInstance` in every
+  request when set; Oracle Integration 3 requires it
 - `request_timeout`: HTTP timeout from `settings.OracleOic.request_timeout`
 - `verify_ssl`: TLS certificate check of the OIC instance; the token endpoint is always
   verified

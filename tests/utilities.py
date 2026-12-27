@@ -129,6 +129,14 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                         b"\xff",
                         "application/octet-stream",
                     )
+                elif "/scripted" in self.path:
+                    reads = sum("/scripted" in entry[1] for entry in self.requests_seen)
+                    script = u.json_list_adapter().validate_python(
+                        self.payload_data["pages"]
+                    )
+                    self.send_payload(
+                        resource_status, json.dumps(script[reads - 1]).encode()
+                    )
                 elif self.path.endswith("/disconnect"):
                     self.close_connection = True
                 elif self.command in {"POST", "PUT"}:
