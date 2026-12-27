@@ -8,8 +8,16 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import base64
+from collections.abc import Generator
+from contextlib import contextmanager
 from http import HTTPStatus
-from urllib.parse import parse_qs
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from queue import SimpleQueue
+from ssl import PROTOCOL_TLS_SERVER, SSLContext
+from threading import Event, Thread
+from typing import override
+from urllib.parse import parse_qs, parse_qsl
 
 from flext_api import FlextApiTransport
 from flext_infra import FlextInfraTestRunner
@@ -22,7 +30,6 @@ from tests import FlextOracleOicClient, c, m, p, t, tm, u
 # whose own name looks like a credential. Neither applies to an ordinary OAuth
 # endpoint URL referenced by name.
 _OAUTH_ENDPOINT = "https://idcs.example.com/oauth2/v1/token"
-_OAUTH_ENDPOINT_SHORT = "https://idcs.example.com/token"
 
 
 class TestsFlextOracleOicExtClient:
@@ -57,72 +64,218 @@ class TestsFlextOracleOicExtClient:
         )
 
     @staticmethod
-    def test_encode_client_credentials_is_reversible_basic_auth(
-        client: FlextOracleOicClient,
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        ("audience", "scope", "requested"),
+        [
+            ("", "urn:opc:custom", "urn:opc:custom"),
+            ("", "", "urn:opc:resource:consumer::all"),
+            (
+                "https://oic.example.com/",
+                "ignored",
+                (
+                    "https://oic.example.com:443urn:opc:resource:consumer::all"
+                    " https://oic.example.com:443/ic/api/"
+                ),
+            ),
+        ],
+    )
+    def test_one_token_with_its_scope_serves_every_call_to_the_instance(
+        audience: str, scope: str, requested: str
     ) -> None:
-        """encode_client_credentials produces decodable ``id:secret`` base64."""
-        encoded = client.encode_client_credentials()
-
-        decoded = base64.b64decode(encoded).decode()
-
-        tm.that(decoded, eq="client-42:s3cr3t")
-
-    @staticmethod
-    def test_oauth_request_body_uses_scope_when_no_audience(
-        connection_config: p.OracleOic.OICConnectionConfig,
-    ) -> None:
-        """Without audience, the configured scope drives the request body."""
-        auth = m.OracleOic.OICAuthConfig(
-            oauth_client_id="id",
-            oauth_client_secret=t.SecretStr("secret"),
-            oauth_token_url=_OAUTH_ENDPOINT_SHORT,
-            oauth_scope="urn:opc:resource:consumer:custom",
-        )
-        client = FlextOracleOicClient(
-            connection_config=connection_config,
-            auth_config=auth,
-        )
-
-        body = client.compute_oauth_request_body()
-
+        """The issuer is asked once, and another host never receives the token."""
+        seen: list[tuple[str, str, str | None, str | None, bytes]] = []
+        elsewhere: list[tuple[str, str, str | None, str | None, bytes]] = []
+        # RFC 6749, section 2.3.1: "&", "%", "+" and "=" are form-encoded.
+        basic = base64.b64encode(b"client-42:a%26b%25c%2Bd%3D").decode()
+        with (
+            u.Tests.oic_http_server(
+                f"Basic {basic}",
+                {"grant_type": ["client_credentials"], "scope": [requested]},
+                {"items": [{"id": "one"}]},
+                (200, 200),
+                seen,
+            ) as (base_url, _),
+            u.Tests.oic_http_server("", {}, {}, (200, 200), elsewhere) as (other, _),
+        ):
+            client = FlextOracleOicClient(
+                connection_config=m.OracleOic.OICConnectionConfig(base_url=base_url),
+                auth_config=m.OracleOic.OICAuthConfig(
+                    oauth_client_id="client-42",
+                    oauth_client_secret=t.SecretStr("a&b%c+d="),
+                    oauth_token_url=f"{base_url}/oauth/token",
+                    oauth_client_aud=audience,
+                    oauth_scope=scope,
+                ),
+            )
+            tm.ok(client.fetch_packages(), eq=[{"id": "one"}])
+            tm.ok(client.fetch_lookups(), eq=[{"id": "one"}])
+            query = {"q": "{name: 'a&b'}", "limit": "5"}
+            tm.ok(client.make_request("GET", "/x", request_kwargs={"params": query}))
+            tm.fail(client.make_request("GET", f"{other}/x"), has="401")
         tm.that(
-            body,
-            eq={
-                "grant_type": "client_credentials",
-                "scope": "urn:opc:resource:consumer:custom",
-            },
+            [request[1].partition("?")[0] for request in seen],
+            eq=[
+                "/oauth/token",
+                "/ic/api/v1/packages",
+                "/ic/api/v1/lookups",
+                "/ic/api/v1/x",
+            ],
         )
+        tm.that(dict(parse_qsl(seen[-1][1].partition("?")[2])), eq=query)
+        tm.that([request[1:3] for request in elsewhere], eq=[("/x", None)])
 
     @staticmethod
-    def test_oauth_request_body_defaults_scope_when_empty(
-        client: FlextOracleOicClient,
-    ) -> None:
-        """An empty scope with no audience falls back to the consumer default."""
-        body = client.compute_oauth_request_body()
+    @contextmanager
+    def _connected(
+        closed: SimpleQueue[int], tls: SSLContext | None, *, verify: bool
+    ) -> Generator[FlextOracleOicClient]:
+        """Connect a client to a token issuer and an instance of their own.
 
-        tm.that(body["grant_type"], eq="client_credentials")
-        tm.that(body["scope"], eq="urn:opc:resource:consumer:all")
+        The instance never answers ``/slow``, and tells ``closed`` how many requests
+        each finished connection served.
+
+        Yields:
+            The client, not yet entered.
+
+        """
+        release = Event()
+
+        class Handler(BaseHTTPRequestHandler):
+            """Instance that accepts any bearer token and keeps connections open."""
+
+            protocol_version = "HTTP/1.1"
+            served = 0
+
+            @override
+            def finish(self) -> None:
+                """Report the connection once its peer closed it."""
+                super().finish()
+                closed.put(self.served)
+
+            def do_GET(self) -> None:
+                """Answer with an empty JSON object, late when asked."""
+                self.served += 1
+                if self.path.endswith("/slow"):
+                    release.wait(10)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        basic = base64.b64encode(b"client-42:value").decode()
+        form = {
+            "grant_type": ["client_credentials"],
+            "scope": [c.OracleOic.CONSUMER_SCOPE],
+        }
+        with (
+            u.Tests.oic_http_server(f"Basic {basic}", form, {}, (200, 200), []) as (
+                issuer,
+                _,
+            ),
+            ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server,
+        ):
+            if tls is not None:
+                server.socket = tls.wrap_socket(server.socket, server_side=True)
+            Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+            scheme = "http" if tls is None else "https"
+            try:
+                yield FlextOracleOicClient(
+                    connection_config=m.OracleOic.OICConnectionConfig(
+                        base_url=f"{scheme}://127.0.0.1:{server.server_port}",
+                        verify_ssl=verify,
+                        request_timeout=1,
+                    ),
+                    auth_config=m.OracleOic.OICAuthConfig(
+                        oauth_client_id="client-42",
+                        oauth_client_secret=t.SecretStr("value"),
+                        oauth_token_url=f"{issuer}/oauth/token",
+                    ),
+                )
+            finally:
+                release.set()
+                server.shutdown()
 
     @staticmethod
-    def test_oauth_request_body_composes_audience_scopes(
-        connection_config: p.OracleOic.OICConnectionConfig,
+    def _self_signed(directory: Path) -> SSLContext:
+        """Build the TLS context of an instance that no authority signed.
+
+        Returns:
+            The server context with its new certificate loaded.
+
+        """
+        key, certificate = directory / "peer.pem", directory / "cert.pem"
+        tm.ok(
+            u.Cli.run([
+                "openssl",
+                "req",
+                "-x509",
+                "-nodes",
+                "-newkey",
+                "rsa:2048",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=127.0.0.1",
+                "-keyout",
+                str(key),
+                "-out",
+                str(certificate),
+            ])
+        )
+        tls = SSLContext(PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(certificate, key)
+        return tls
+
+    @FlextInfraTestRunner.nodes.mark.parametrize(
+        ("signed", "verify", "endpoint", "failure"),
+        [
+            (True, True, "/probe", "certificate verify failed"),
+            (True, False, "/probe", None),
+            (False, True, "/slow", "timed out"),
+        ],
+    )
+    def test_the_connection_policy_reaches_the_instance(
+        self,
+        tmp_path: Path,
+        *,
+        signed: bool,
+        verify: bool,
+        endpoint: str,
+        failure: str | None,
     ) -> None:
-        """A configured audience yields both resource and api scope fragments."""
-        auth = m.OracleOic.OICAuthConfig(
-            oauth_client_id="id",
-            oauth_client_secret=t.SecretStr("secret"),
-            oauth_token_url=_OAUTH_ENDPOINT_SHORT,
-            oauth_client_aud="https://oic.example.com",
-        )
-        client = FlextOracleOicClient(
-            connection_config=connection_config,
-            auth_config=auth,
-        )
+        """``verify_ssl`` and ``request_timeout`` govern the calls to the instance."""
+        tls = self._self_signed(tmp_path) if signed else None
+        with self._connected(SimpleQueue(), tls, verify=verify) as client:
+            result = client.make_request("GET", endpoint)
+        if failure is None:
+            tm.ok(result, eq={})
+        else:
+            tm.fail(result, has=failure)
 
-        scope = client.compute_oauth_request_body()["scope"]
+    def test_each_context_uses_one_connection_and_closes_it(self) -> None:
+        """The calls of one ``with`` share a connection that ends with it."""
+        closed: SimpleQueue[int] = SimpleQueue()
+        with self._connected(closed, None, verify=True) as client:
+            for _ in range(2):
+                with client:
+                    tm.ok(client.make_request("GET", "/first"))
+                    tm.ok(client.make_request("GET", "/second"))
+                tm.that(closed.get(timeout=1), eq=2)
 
-        tm.that(scope, has="https://oic.example.com:443urn:opc:resource:consumer:all")
-        tm.that(scope, has="https://oic.example.com:443/ic/api/")
+    @staticmethod
+    def test_an_unsupported_method_is_a_failure(client: FlextOracleOicClient) -> None:
+        """A method name outside HTTP fails before any request."""
+        tm.fail(client.make_request("STEAL", "/probe"), has="method")
+
+    @staticmethod
+    def test_an_invalid_header_is_a_failure(client: FlextOracleOicClient) -> None:
+        """A value that is no header reaches the caller as a Result."""
+        tm.fail(
+            client.make_request("GET", "/probe", request_kwargs={"headers": {"a": 1}}),
+            has="headers",
+        )
 
     @staticmethod
     @FlextInfraTestRunner.nodes.mark.parametrize("endpoint", [""])
@@ -144,16 +297,6 @@ class TestsFlextOracleOicExtClient:
         """Entering the context returns the client itself for chaining."""
         with client as entered:
             tm.ok(entered is client)
-
-    @staticmethod
-    def test_context_manager_exit_is_idempotent_without_client(
-        client: FlextOracleOicClient,
-    ) -> None:
-        """Exiting with no established API client is a safe no-op, repeatable."""
-        with client:
-            pass
-        with client:
-            pass
 
     @FlextInfraTestRunner.nodes.mark.parametrize(
         ("method", "token_status", "resource_status", "endpoint"),
@@ -226,7 +369,7 @@ class TestsFlextOracleOicExtClient:
             eq=expected_form,
         )
         if token_status != HTTPStatus.OK:
-            tm.fail(result, has=f"OAuth HTTP error: {token_status}")
+            tm.fail(result, has=f"OAuth 2.0 token request failed: HTTP {token_status}")
             return
 
         tm.that(
