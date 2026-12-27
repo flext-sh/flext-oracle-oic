@@ -235,6 +235,18 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 resource_status = status_codes[1]
                 payload_data = expected_data
 
+            with u.Tests.peer(Handler) as base_url:
+                yield base_url, access_value
+
+        @staticmethod
+        @contextmanager
+        def peer(handler: type[BaseHTTPRequestHandler]) -> Generator[str]:
+            """Serve ``handler`` on a loopback port, without environment proxies.
+
+            Yields:
+                The base URL of the peer.
+
+            """
             host = "127.0.0.1"
             with (
                 u.Tests.env_vars_context(
@@ -247,13 +259,13 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                         "all_proxy",
                     ),
                 ),
-                ThreadingHTTPServer((host, 0), Handler) as server,
+                ThreadingHTTPServer((host, 0), handler) as server,
             ):
                 # The default poll makes every shutdown wait up to half a second.
                 thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
                 thread.start()
                 try:
-                    yield f"http://{host}:{server.server_port}", access_value
+                    yield f"http://{host}:{server.server_port}"
                 finally:
                     server.shutdown()
                     thread.join()

@@ -10,6 +10,7 @@
 - [Available Components](#available-components)
   - [Service Classes (Implementation Status Varies)](#service-classes-implementation-status-varies)
   - [Operations Oracle Does Not Publish](#operations-oracle-does-not-publish)
+  - [Operations and Their Published Endpoints](#operations-and-their-published-endpoints)
   - [Client Components (FLEXT Compliance Issues)](#client-components-flext-compliance-issues)
   - [Data Models](#data-models)
 - [Exception Hierarchy](#exception-hierarchy)
@@ -138,6 +139,23 @@ That reference publishes no health or metrics resource, no file transfer or app-
 run under `/integrations/{id}`, and no JSON request that creates or replaces an
 integration or creates a connection. An integration is built in the designer or imported
 as an archive.
+
+### Operations and Their Published Endpoints
+
+Paths are relative to `/ic/api/integration/v1`. No real instance was called.
+
+| Operation                                        | Request                                                                                                                                                                                                                |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_integrations`, `test_connection`           | `GET /integrations`, with `limit` and `offset`                                                                                                                                                                         |
+| `fetch_integration`                              | `GET /integrations/{id}`                                                                                                                                                                                               |
+| `delete_integration`                             | `DELETE /integrations/{id}`                                                                                                                                                                                            |
+| `activate_integration`, `deactivate_integration` | [`POST /integrations/{id}`](https://docs.oracle.com/en/cloud/paas/application-integration/rest-api/op-ic-api-integration-v1-integrations-id-post.html) with `X-HTTP-Method-Override: PATCH` and the status in the body |
+| `execute_scheduled_orchestration`                | [`POST /integrations/{id}/schedule/jobs`](https://docs.oracle.com/en/cloud/paas/application-integration/rest-api/op-ic-api-integration-v1-integrations-id-schedule-jobs-post.html) with `"action": "NOW"`              |
+| `list_connections`                               | `GET /connections`                                                                                                                                                                                                     |
+
+The identifier is `CODE|01.00.0000`; the client encodes it. The published filter takes
+one status, so `status_filter` of the client accepts one. Deletion and a scheduled run
+succeed by their HTTP status, because Oracle answers them without a document to read.
 
 ### Client Components (FLEXT Compliance Issues)
 

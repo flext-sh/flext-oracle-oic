@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from flext_oracle_oic import FlextOracleOicServiceBase, c, p, r
+from flext_oracle_oic import FlextOracleOicServiceBase, c, p, r, t
 
 
 class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
@@ -25,7 +25,9 @@ class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
             Result indicating success or failure.
 
         """
-        return self._integration_action(integration_id, "activate", "activation")
+        return self._change_status(
+            integration_id, c.OracleOic.Integration.Status.ACTIVATED
+        )
 
     def deactivate_integration(self, integration_id: str) -> p.Result[bool]:
         """Deactivate an Oracle OIC integration.
@@ -37,40 +39,55 @@ class FlextOracleOicIntegrationLifecycle(FlextOracleOicServiceBase):
             Result indicating success or failure.
 
         """
-        return self._integration_action(integration_id, "deactivate", "deactivation")
+        return self._change_status(
+            integration_id, c.OracleOic.Integration.Status.CONFIGURED
+        )
 
-    def _integration_action(
-        self,
-        integration_id: str,
-        action: str,
-        operation: str,
+    def _change_status(
+        self, integration_id: str, status: c.OracleOic.Integration.Status
     ) -> p.Result[bool]:
-        """POST one lifecycle action for an integration, translating network errors.
+        """Ask the service to move one integration to ``status``.
+
+        Oracle publishes the operation as ``POST`` with the ``PATCH`` override.
 
         Args:
             integration_id: Identifier of the integration.
-            action: Lifecycle endpoint suffix (``activate`` or ``deactivate``).
-            operation: Operation noun used in the failure report.
+            status: Status that the integration must reach.
 
         Returns:
-            Result holding ``True`` when the action request succeeds.
+            Result holding ``True`` when the service accepts the change.
 
         """
-        try:
-            client_result = self._get_client()
-            if client_result.failure:
-                error_msg = client_result.error or "Client initialization failed"
-                return r[bool].fail(error_msg)
-            action_result = client_result.value.make_request(
-                "POST",
-                f"/integrations/{integration_id}/{action}",
+        api = c.OracleOic.API
+        return (
+            self
+            ._get_client()
+            .flat_map(
+                lambda client: client.request_integration(
+                    api.Method.POST,
+                    integration_id,
+                    json={"status": status.value},
+                    headers={api.HEADER_METHOD_OVERRIDE: api.Method.PATCH.value},
+                )
             )
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to %s integration %s", action, integration_id)
-            return r[bool].fail_op(f"Integration {operation}", e)
-        if action_result.failure:
-            error_msg = action_result.error or f"Failed to {action} integration"
-            return r[bool].fail(error_msg)
+            .flat_map(self._activation_outcome)
+        )
+
+    @staticmethod
+    def _activation_outcome(answer: t.JsonMapping) -> p.Result[bool]:
+        """Read the integration that answers a status change.
+
+        The schema of Oracle names the status ``activation-status``; its example
+        writes names in camel case and has ``status``.
+
+        Returns:
+            Result holding ``True``, or the failure that the service reports.
+
+        """
+        failed = c.OracleOic.Integration.Status.FAILEDACTIVATION
+        names = ("status", "activation-status", "activationStatus")
+        if any(answer.get(name) == failed for name in names):
+            return r[bool].fail("The service reports a failed activation")
         return r[bool].ok(value=True)
 
     def test_connection(self) -> p.Result[bool]:

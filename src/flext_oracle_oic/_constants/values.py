@@ -46,6 +46,15 @@ class FlextOracleOicConstantsValues:
         DEFAULT_VERSION: ClassVar[str] = "01.00.0000"
         DEFAULT_VERSION_FALLBACK: ClassVar[str] = "01.00.0000"
 
+        @unique
+        class Status(StrEnum):
+            """Integration status values that Oracle publishes."""
+
+            ACTIVATED = "ACTIVATED"
+            CONFIGURED = "CONFIGURED"
+            INPROGRESS = "INPROGRESS"
+            FAILEDACTIVATION = "FAILEDACTIVATION"
+
     class Connection:
         """Oracle OIC Connection scalar constants."""
 
@@ -67,6 +76,7 @@ class FlextOracleOicConstantsValues:
         HEADER_CONTENT_TYPE: ClassVar[str] = "Content-Type"
         HEADER_AUTHORIZATION: ClassVar[str] = "Authorization"
         HEADER_ACCEPT: ClassVar[str] = "Accept"
+        HEADER_METHOD_OVERRIDE: ClassVar[str] = "X-HTTP-Method-Override"
 
         @unique
         class Method(StrEnum):

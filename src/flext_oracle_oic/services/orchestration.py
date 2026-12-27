@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from flext_oracle_oic import FlextOracleOicServiceBase, c, p, r, t
+from flext_oracle_oic import FlextOracleOicServiceBase, p, t
 
 
 class FlextOracleOicOrchestration(FlextOracleOicServiceBase):
@@ -19,33 +19,23 @@ class FlextOracleOicOrchestration(FlextOracleOicServiceBase):
         self,
         integration_id: str,
         schedule_config: t.JsonMapping,
-    ) -> p.Result[t.JsonMapping]:
-        """Execute the scheduled orchestration pattern.
+    ) -> p.Result[bool]:
+        """Run a scheduled integration now.
 
         Args:
-            integration_id: Identifier of the target integration.
-            schedule_config: Schedule configuration.
+            integration_id: Identifier of the scheduled integration.
+            schedule_config: Fields of the schedule job, such as ``parameters``.
 
         Returns:
-            Result wrapping the scheduled orchestration execution output, or a
-            failure result when the client is unavailable or the request raises.
+            Result holding ``True`` when the service accepts the run, or why the
+            client is unavailable or the request was refused.
 
         """
-        try:
-            client_result = self._get_client()
-            if client_result.failure:
-                error_msg = client_result.error or "Client initialization failed"
-                return r[t.JsonMapping].fail(error_msg)
-            return r[t.JsonMapping].ok(
-                client_result.value.execute_scheduled_orchestration(
-                    integration_id, schedule_config
-                )
+        return self._get_client().flat_map(
+            lambda client: client.execute_scheduled_orchestration(
+                integration_id, schedule_config
             )
-        except c.EXC_NETWORK_TYPE as exc:
-            self.logger.exception(
-                "Scheduled orchestration failed for %s", integration_id
-            )
-            return r[t.JsonMapping].fail(f"Scheduled orchestration failed: {exc!s}")
+        )
 
 
 __all__: list[str] = ["FlextOracleOicOrchestration"]
