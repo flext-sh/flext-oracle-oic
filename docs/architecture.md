@@ -159,7 +159,8 @@ The public s alias names FlextOracleOicService, not a settings class.
 
 - Basic Oracle OIC REST API client wrapper
 - Request/response handling with basic error management
-- OAuth2 authentication preparation (incomplete)
+- OAuth2 bearer token issued, reused and renewed by `FlextAuthClientCredentials` of
+  `flext-auth`; this package only composes the scope of the instance
 
 **HTTP Boundary**
 
@@ -261,8 +262,6 @@ remaining composition and runtime findings.
 
 **Authentication**
 
-- OAuth2/IDCS framework incomplete
-- No token lifecycle management
 - Missing secure credential storage
 
 **Integration Patterns**
@@ -338,8 +337,7 @@ tests/
 
 1. **OAuth2/IDCS Authentication**
 
-    - Complete Oracle cloud authentication
-    - Token lifecycle management
+    - Prove the token flow against a real Oracle identity domain
     - Secure credential storage
 
 2. **Integration Patterns**

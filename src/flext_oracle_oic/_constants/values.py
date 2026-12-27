@@ -23,6 +23,7 @@ class FlextOracleOicConstantsValues:
     (``c.OracleOic``).
     """
 
+    CONSUMER_SCOPE: ClassVar[str] = "urn:opc:resource:consumer::all"
     DEFAULT_API_VERSION: ClassVar[str] = "v1"
     DEFAULT_PAGE_SIZE: ClassVar[int] = 100
     MIN_PAGE_SIZE: ClassVar[int] = 1

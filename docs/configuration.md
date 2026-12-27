@@ -61,6 +61,8 @@ connection_config = m.OracleOic.OICConnectionConfig.model_validate(
 - `base_url` (required): Oracle OIC instance URL
 - `api_version`: API version from `settings.OracleOic.api_version`
 - `request_timeout`: HTTP timeout from `settings.OracleOic.request_timeout`
+- `verify_ssl`: TLS certificate check of the OIC instance; the token endpoint is always
+  verified
 
 ### Authentication Configuration
 
@@ -79,7 +81,10 @@ auth_config = m.OracleOic.OICAuthConfig.model_validate(
 - `oauth_client_id` (required): OAuth2 client identifier from Oracle IDCS
 - `oauth_client_secret` (required): OAuth2 client secret (SecretStr type)
 - `oauth_token_url` (required): OAuth2 token endpoint URL
-- Additional OAuth2 parameters (implementation varies by actual fields in models)
+- `oauth_client_aud`: audience of the OIC instance; when set, the requested scope is
+  `<audience>:443urn:opc:resource:consumer::all <audience>:443/ic/api/`
+- `oauth_scope`: scope requested without an audience; empty means
+  `urn:opc:resource:consumer::all`
 
 ### Main Settings Container
 

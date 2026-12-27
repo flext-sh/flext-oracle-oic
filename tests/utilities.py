@@ -212,6 +212,7 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
             access_payload = json.dumps({
                 "access_token": access_value,
                 "token_type": "Bearer",
+                "expires_in": 3600,
             }).encode()
 
             class Handler(u.Tests.OicResourceHandler):
@@ -240,7 +241,8 @@ class TestsFlextOracleOicUtilities(FlextTestsUtilities, FlextOracleOicUtilities)
                 ),
                 ThreadingHTTPServer((host, 0), Handler) as server,
             ):
-                thread = Thread(target=server.serve_forever, daemon=True)
+                # The default poll makes every shutdown wait up to half a second.
+                thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
                 thread.start()
                 try:
                     yield f"http://{host}:{server.server_port}", access_value
