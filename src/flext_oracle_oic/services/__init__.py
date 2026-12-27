@@ -22,7 +22,15 @@ if TYPE_CHECKING:
     from flext_oracle_oic.services.orchestration import FlextOracleOicOrchestration
 
 
-__all__: tuple[str, ...] = (
+_LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
+    "FlextOracleOicAuth": ".auth",
+    "FlextOracleOicIntegrationCrud": ".integration_crud",
+    "FlextOracleOicIntegrationLifecycle": ".integration_lifecycle",
+    "FlextOracleOicMonitoring": ".monitoring",
+    "FlextOracleOicOrchestration": ".orchestration",
+    "FlextOracleOicService": ".facade",
+}
+__all__ = (
     "FlextOracleOicAuth",
     "FlextOracleOicIntegrationCrud",
     "FlextOracleOicIntegrationLifecycle",
@@ -31,16 +39,4 @@ __all__: tuple[str, ...] = (
     "FlextOracleOicService",
 )
 
-install_lazy_exports(
-    __name__,
-    globals(),
-    {
-        "FlextOracleOicAuth": ".auth",
-        "FlextOracleOicIntegrationCrud": ".integration_crud",
-        "FlextOracleOicIntegrationLifecycle": ".integration_lifecycle",
-        "FlextOracleOicMonitoring": ".monitoring",
-        "FlextOracleOicOrchestration": ".orchestration",
-        "FlextOracleOicService": ".facade",
-    },
-    public_exports=__all__,
-)
+install_lazy_exports(__name__, globals(), _LAZY_IMPORTS)
