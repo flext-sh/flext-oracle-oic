@@ -27,7 +27,7 @@ type _OperationResult = (
     | p.Result[p.OracleOic.OICIntegrationInfo]
     | p.Result[Sequence[p.OracleOic.OICConnectionInfo]]
     | p.Result[bool]
-    | p.Result[str]
+    | p.Result[t.JsonMapping]
 )
 """Union of every fallible service-operation result the contract invokes."""
 
@@ -45,14 +45,14 @@ def _invoke_unconfigured_operation(
     operations: Mapping[str, Callable[[], _OperationResult]] = {
         "execute": svc.execute,
         "list_integrations": svc.list_integrations,
-        "create_integration": lambda: svc.create_integration({}),
         "fetch_integration": lambda: svc.fetch_integration("int-1"),
-        "update_integration": lambda: svc.update_integration("int-1", {}),
         "delete_integration": lambda: svc.delete_integration("int-1"),
-        "deploy_integration": lambda: svc.deploy_integration({}),
         "list_connections": svc.list_connections,
         "activate_integration": lambda: svc.activate_integration("int-1"),
         "deactivate_integration": lambda: svc.deactivate_integration("int-1"),
+        "execute_scheduled_orchestration": lambda: svc.execute_scheduled_orchestration(
+            "int-1", {}
+        ),
     }
     fallback = svc.test_connection
     invoke = operations.get(operation, fallback)
@@ -118,14 +118,12 @@ class TestsFlextOracleOicExtServices:
         [
             "execute",
             "list_integrations",
-            "create_integration",
             "fetch_integration",
-            "update_integration",
             "delete_integration",
-            "deploy_integration",
             "list_connections",
             "activate_integration",
             "deactivate_integration",
+            "execute_scheduled_orchestration",
             "test_connection",
         ],
     )
@@ -147,32 +145,6 @@ class TestsFlextOracleOicExtServices:
             unconfigured_service.execute().error,
             eq=unconfigured_service.list_integrations().error,
         )
-
-    # -- authentication contract (independent of settings/network) ------------
-
-    @staticmethod
-    def test_refresh_auth_token_reports_missing_authenticator(
-        unconfigured_service: FlextOracleOicApi,
-    ) -> None:
-        """Token refresh fails with an explicit missing-authenticator error."""
-        result = unconfigured_service.refresh_auth_token()
-
-        tm.fail(result)
-        tm.that(result.error, eq="Authenticator not initialized")
-
-    @staticmethod
-    @FlextInfraTestRunner.nodes.mark.parametrize(
-        "token", ["", "some-token", "expired.jwt.value"]
-    )
-    def test_validate_auth_token_reports_missing_authenticator(
-        unconfigured_service: FlextOracleOicApi,
-        token: str,
-    ) -> None:
-        """Token validation fails identically regardless of the token value."""
-        result = unconfigured_service.validate_auth_token(token)
-
-        tm.fail(result)
-        tm.that(result.error, eq="Authenticator not initialized")
 
     # -- business-rule validation contract ------------------------------------
 

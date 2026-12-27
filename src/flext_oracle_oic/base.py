@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Annotated, Self, override
 
 from flext_core import FlextService
@@ -35,7 +35,7 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
 
     Provides:
     - Client lifecycle management (_get_client)
-    - Value normalization helpers (_as_text, _to_general_value)
+    - Value normalization helper (_as_text)
     - Context manager support
     - Settings access
     """
@@ -47,7 +47,6 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
         ),
     ] = m.Field(default_factory=FlextOracleOicSettings.fetch_global)
     _client: FlextOracleOicClient | None = m.PrivateAttr(default=None)
-    _authenticator: t.JsonValue | None = m.PrivateAttr(default=None)
 
     def __enter__(self) -> Self:
         """Enter the service session; the OIC client is created on first use.
@@ -88,35 +87,6 @@ class FlextOracleOicServiceBase(FlextService[Sequence[p.OracleOic.OICIntegration
                 pass
         if value is None:
             return default
-        return str(value)
-
-    @staticmethod
-    def _to_general_value(
-        value: t.JsonValue | t.Scalar | Mapping[str, t.Scalar] | Sequence[t.Scalar],
-    ) -> t.JsonValue:
-        """Normalize an arbitrary runtime value into a JSON-compatible value.
-
-        Args:
-            value: Value to normalize.
-
-        Returns:
-            The normalized JSON-compatible value.
-
-        """
-        if isinstance(value, bytes):
-            return value.decode(errors=c.MergeStrategy.REPLACE)
-        if isinstance(value, c.PRIMITIVES_TYPES) or value is None:
-            return value
-        if isinstance(value, Mapping):
-            return {
-                k: FlextOracleOicServiceBase._to_general_value(v)
-                for k, v in value.items()
-            }
-        match value:
-            case list() | tuple():
-                return [FlextOracleOicServiceBase._to_general_value(v) for v in value]
-            case _:
-                pass
         return str(value)
 
     def _build_integration_info(

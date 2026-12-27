@@ -4,4 +4,3 @@ OracleOic:
   api: {}
   integration: {}
   validation: {}
-  monitoring: {}

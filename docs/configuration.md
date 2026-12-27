@@ -92,7 +92,7 @@ auth_config = m.OracleOic.OICAuthConfig.model_validate(
 
 ### Main Settings Container
 
-Connection, authentication, and feature inputs share `FlextOracleOicSettings.OracleOic`:
+Connection and authentication inputs share `FlextOracleOicSettings.OracleOic`:
 
 ```python
 from flext_oracle_oic import FlextOracleOicSettings, settings
@@ -105,12 +105,12 @@ if runtime_settings.OracleOic != settings.OracleOic:
 
 **Deployment Settings Namespace:**
 
-- `OracleOic`: Typed namespace for connection, authentication, and feature inputs.
+- `OracleOic`: Typed namespace for connection and authentication inputs.
 - Domain models validate the fields selected from this namespace.
 - Flat connection/auth keywords are not the settings contract and may be ignored.
 
 Business rules have a separate public `config.OracleOic` boundary. The root
-`config/oracle_oic.yaml` declares API, integration, validation, and monitoring rules;
+`config/oracle_oic.yaml` declares API, integration, and validation rules;
 `src/flext_oracle_oic/config/oracle-oic.yaml` currently contains identity metadata.
 The config owner must reconcile the loader and packaging route and validate the
 business-YAML consumer. Do not substitute settings defaults or the identity file for

@@ -151,8 +151,8 @@ make tests TESTS=docs/configuration.md
 ### Planned Features 🚧
 
 - **OAuth2/IDCS Authentication**: Full Oracle cloud authentication
-- **Integration Patterns**: Validate existing app-driven and scheduled orchestration
-- **Operational Validation**: Verify the existing monitoring and health-check paths.
+- **Integration Patterns**: Validate activation and scheduled runs
+- **Operational Validation**: Verify the operations against a configured instance.
   Preserve the original failure and nonzero outcome; retries, fallback, and circuit
   breakers must not turn a failed operation into apparent success.
 

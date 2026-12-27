@@ -24,8 +24,6 @@ from flext_auth import FlextAuthUtilities
 from flext_oracle_oic._utilities import (
     FlextOracleOicUtilitiesAuthenticationValidation,
     FlextOracleOicUtilitiesConnectionValidation,
-    FlextOracleOicUtilitiesMonitoring,
-    FlextOracleOicUtilitiesOracleOic,
 )
 
 
@@ -41,14 +39,12 @@ class FlextOracleOicUtilities(
     class OracleOic(
         FlextOracleOicUtilitiesAuthenticationValidation,
         FlextOracleOicUtilitiesConnectionValidation,
-        FlextOracleOicUtilitiesMonitoring,
-        FlextOracleOicUtilitiesOracleOic,
     ):
         """Oracle OIC domain utilities namespace.
 
-        One nested domain class per facade: connection validation,
-        authentication validation and monitoring are composed here through the
-        MRO instead of standing as sibling sub-namespaces.
+        One nested domain class per facade: connection validation and
+        authentication validation are composed here through the MRO instead of
+        standing as sibling sub-namespaces.
         """
 
 

@@ -272,20 +272,3 @@ class TestsFlextOracleOicModelsUnit:
         """Connection identifier and descriptors are mandatory."""
         with FlextInfraTestRunner.nodes.raises(c.ValidationError):
             m.OracleOic.OICConnectionInfo.model_validate({"name": "only name"})
-
-    # ---- IntegrationStatus (entity) -------------------------------------
-
-    @staticmethod
-    def test_integration_status_roundtrips_public_state() -> None:
-        """Status fields survive a model_dump roundtrip with defaults."""
-        status = m.OracleOic.IntegrationStatus(
-            integration_id="int-1",
-            integration_version="1.0.0",
-            status="ACTIVATED",
-        )
-        dumped = status.model_dump()
-        tm.that(dumped["integration_id"], eq="int-1")
-        tm.that(dumped["integration_version"], eq="1.0.0")
-        tm.that(dumped["status"], eq="ACTIVATED")
-        tm.that(dumped["last_updated"], eq="")
-        tm.that(dumped["activated_by"], eq="")

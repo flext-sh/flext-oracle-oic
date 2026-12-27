@@ -34,10 +34,8 @@ if TYPE_CHECKING:
         settings,
     )
     from flext_oracle_oic.services import (
-        FlextOracleOicAuth,
         FlextOracleOicIntegrationCrud,
         FlextOracleOicIntegrationLifecycle,
-        FlextOracleOicMonitoring,
         FlextOracleOicOrchestration,
         FlextOracleOicService,
     )
@@ -52,7 +50,6 @@ if TYPE_CHECKING:
 
 _LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
     "FlextOracleOicApi": "flext_oracle_oic",
-    "FlextOracleOicAuth": "flext_oracle_oic.services",
     "FlextOracleOicCli": "flext_oracle_oic",
     "FlextOracleOicClient": "flext_oracle_oic",
     "FlextOracleOicConfig": "flext_oracle_oic",
@@ -61,7 +58,6 @@ _LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
     "FlextOracleOicIntegrationLifecycle": "flext_oracle_oic.services",
     "FlextOracleOicModels": "flext_oracle_oic",
     "FlextOracleOicModelsConfig": "flext_oracle_oic",
-    "FlextOracleOicMonitoring": "flext_oracle_oic.services",
     "FlextOracleOicOrchestration": "flext_oracle_oic.services",
     "FlextOracleOicProtocols": "flext_oracle_oic",
     "FlextOracleOicService": "flext_oracle_oic.services",
@@ -100,7 +96,6 @@ _LAZY_IMPORTS: dict[str, str | tuple[str, str]] = {
 }
 __all__ = (
     "FlextOracleOicApi",
-    "FlextOracleOicAuth",
     "FlextOracleOicCli",
     "FlextOracleOicClient",
     "FlextOracleOicConfig",
@@ -109,7 +104,6 @@ __all__ = (
     "FlextOracleOicIntegrationLifecycle",
     "FlextOracleOicModels",
     "FlextOracleOicModelsConfig",
-    "FlextOracleOicMonitoring",
     "FlextOracleOicOrchestration",
     "FlextOracleOicProtocols",
     "FlextOracleOicService",

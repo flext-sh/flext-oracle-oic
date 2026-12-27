@@ -86,7 +86,7 @@ The library follows these core principles from the FLEXT ecosystem:
 
 **Oracle OIC Integration**
 
-- OAuth, integration CRUD, orchestration, and health-check code paths exist.
+- OAuth, integration reads and deletion, activation, and scheduled-run code paths exist.
 - Successful configured Oracle execution is a separate validation requirement.
 - Credential provisioning, response contracts, and service lifecycle behavior remain
   explicit runtime boundaries, not guarantees from model construction.
@@ -148,9 +148,9 @@ business-rule consumer. These offline examples validate `settings`, not that cut
 
 ```text
 FlextOracleOicApi -> FlextOracleOicService
-FlextOracleOicService composes authentication, monitoring, orchestration,
-integration lifecycle, integration CRUD, and service-base mixins.
-The public s alias names FlextOracleOicService, not a settings class.
+FlextOracleOicService composes orchestration, integration lifecycle,
+integration CRUD, and service-base mixins.
+The public s alias names FlextOracleOicServiceBase, not a settings class.
 ```
 
 ### Client Layer
@@ -268,16 +268,17 @@ remaining composition and runtime findings.
 
 **Integration Patterns**
 
-- The orchestration service exposes app-driven, scheduled, and file-transfer operations.
-- Validate their public result and Oracle execution contracts independently; an available
+- The orchestration service exposes scheduled runs;
+  [other patterns have no published endpoint](api-reference.md#operations-oracle-does-not-publish).
+- Validate the public result and Oracle execution contracts independently; an available
   method is not proof of a successful deployed integration.
 
 **Enterprise Features**
 
 - Failure handling must preserve the first exception, traceback, causal chain, and
   subprocess outcome; the absence of retry or circuit-breaker paths is not a defect.
-- Monitoring and health-check methods exist; successful configured behavior still
-  requires public runtime evidence.
+- The service publishes no health endpoint. `test_connection` reads one integration
+  page.
 
 ## Testing Architecture
 
@@ -344,15 +345,12 @@ tests/
 
 2. **Integration Patterns**
 
-    - App-driven orchestration
     - Scheduled orchestration
-    - File transfer patterns
 
-3. **Failure and Monitoring Contracts**
+3. **Failure Contracts**
 
     - Preserve the first failure and its original causal diagnostics
     - Do not add retry, fallback, or circuit-breaker paths to continue after a failure
-    - Validate the implemented monitoring and health-check operations
 
 ### Phase 3: Production Readiness (Month 4+)
 
@@ -390,7 +388,6 @@ tests/
 
 - **Oracle Integration**: Works with flext-oracle-wms for warehouse management
 - **Authentication**: Integrates with flext-auth for unified authentication
-- **Observability**: Uses flext-observability for monitoring and metrics
 
 ---
 

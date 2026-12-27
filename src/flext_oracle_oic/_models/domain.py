@@ -11,10 +11,10 @@ from typing import Annotated, ClassVar
 from flext_auth import FlextAuthModels
 from flext_core import m
 
-from flext_oracle_oic import c, t
+from flext_oracle_oic import FlextOracleOicModelsConfig, c, t
 
 
-class FlextOracleOicModelsDomain:
+class FlextOracleOicModelsDomain(FlextOracleOicModelsConfig):
     """Oracle OIC domain models composed into ``m.OracleOic``."""
 
     class OICAuthConfig(FlextAuthModels.Value):
@@ -141,31 +141,6 @@ class FlextOracleOicModelsDomain:
         description: Annotated[
             str,
             m.Field(description="Connection description"),
-        ] = ""
-
-    class IntegrationStatus(FlextAuthModels.Entity):
-        """Oracle OIC Integration status information.
-
-        EXTENSION Pattern: Value Object representing status
-        for an Oracle OIC integration.
-        """
-
-        integration_id: Annotated[
-            str,
-            m.Field(description="Integration unique identifier"),
-        ]
-        integration_version: Annotated[
-            str,
-            m.Field(description="Integration version"),
-        ]
-        status: Annotated[str, m.Field(description="Integration status")]
-        last_updated: Annotated[
-            str,
-            m.Field(description="Last update timestamp"),
-        ] = ""
-        activated_by: Annotated[
-            str,
-            m.Field(description="User who activated the integration"),
         ] = ""
 
 

@@ -1,6 +1,6 @@
-"""FLEXT Oracle OIC Integration CRUD - Create, Read, Update, Delete operations.
+"""FLEXT Oracle OIC Integration CRUD - read and delete operations.
 
-Mixin providing integration CRUD operations for the FlextOracleOicService facade.
+Mixin providing integration record operations for the FlextOracleOicService facade.
 
 Copyright (c) 2025 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -11,15 +11,7 @@ from __future__ import annotations
 
 from collections.abc import MutableSequence, Sequence
 
-from flext_oracle_oic import (
-    FlextOracleOicClient,
-    FlextOracleOicServiceBase,
-    c,
-    m,
-    p,
-    r,
-    t,
-)
+from flext_oracle_oic import FlextOracleOicClient, FlextOracleOicServiceBase, c, m, p, r
 
 
 class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
@@ -37,54 +29,6 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
             error_msg = client_result.error or "Client initialization failed"
             return r[FlextOracleOicClient].fail(error_msg)
         return client_result
-
-    def _create_integration_impl(
-        self,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[p.OracleOic.OICIntegrationInfo]:
-        """Core implementation for create_integration.
-
-        Args:
-            integration_data: Integration configuration data.
-
-        Returns:
-            Result wrapping the created integration information.
-
-        """
-        client_result = self._get_client_or_fail()
-        if client_result.failure:
-            return r[p.OracleOic.OICIntegrationInfo].from_failure(client_result)
-        client = client_result.value
-        created_result = client.create_integration(integration_data)
-        if created_result.failure:
-            error_msg = created_result.error or "Failed to create integration"
-            return r[p.OracleOic.OICIntegrationInfo].fail(error_msg)
-        created_data = created_result.value
-        integration = self._build_integration_info(
-            created_data,
-            fallback_id="",
-            default_status=c.OracleOic.Integration.Status.DRAFT,
-        )
-        return r[p.OracleOic.OICIntegrationInfo].ok(integration)
-
-    def create_integration(
-        self,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[p.OracleOic.OICIntegrationInfo]:
-        """Create a new Oracle OIC integration.
-
-        Args:
-            integration_data: Integration configuration data.
-
-        Returns:
-            Result wrapping the created integration information.
-
-        """
-        try:
-            return self._create_integration_impl(integration_data)
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to create integration")
-            return r[p.OracleOic.OICIntegrationInfo].fail_op("Integration creation", e)
 
     def _fetch_integration_impl(
         self,
@@ -142,58 +86,6 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
             self.logger.exception("Failed to get integration %s", integration_id)
             return r[p.OracleOic.OICIntegrationInfo].fail_op("Integration retrieval", e)
 
-    def _update_integration_impl(
-        self,
-        integration_id: str,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[p.OracleOic.OICIntegrationInfo]:
-        """Core implementation for update_integration.
-
-        Args:
-            integration_id: Identifier of the integration to update.
-            integration_data: Updated integration configuration.
-
-        Returns:
-            Result wrapping the updated integration information.
-
-        """
-        client_result = self._get_client_or_fail()
-        if client_result.failure:
-            return r[p.OracleOic.OICIntegrationInfo].from_failure(client_result)
-        client = client_result.value
-        updated_result = client.update_integration(integration_id, integration_data)
-        if updated_result.failure:
-            error_msg = updated_result.error or "Failed to update integration"
-            return r[p.OracleOic.OICIntegrationInfo].fail(error_msg)
-        updated_data = updated_result.value
-        integration = self._build_integration_info(
-            updated_data,
-            fallback_id=integration_id,
-            default_status=c.OracleOic.Connection.Status.UNKNOWN,
-        )
-        return r[p.OracleOic.OICIntegrationInfo].ok(integration)
-
-    def update_integration(
-        self,
-        integration_id: str,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[p.OracleOic.OICIntegrationInfo]:
-        """Update an existing Oracle OIC integration.
-
-        Args:
-            integration_id: The integration identifier.
-            integration_data: Updated integration configuration.
-
-        Returns:
-            Result wrapping the updated integration information.
-
-        """
-        try:
-            return self._update_integration_impl(integration_id, integration_data)
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to update integration %s", integration_id)
-            return r[p.OracleOic.OICIntegrationInfo].fail_op("Integration update", e)
-
     def _delete_integration_impl(self, integration_id: str) -> p.Result[bool]:
         """Core implementation for delete_integration.
 
@@ -229,49 +121,6 @@ class FlextOracleOicIntegrationCrud(FlextOracleOicServiceBase):
         except c.EXC_NETWORK_TYPE as e:
             self.logger.exception("Failed to delete integration %s", integration_id)
             return r[bool].fail_op("Integration deletion", e)
-
-    def _deploy_integration_impl(
-        self,
-        integration_data: t.JsonMapping,
-    ) -> p.Result[str]:
-        """Core implementation for deploy_integration.
-
-        Args:
-            integration_data: Integration configuration data.
-
-        Returns:
-            Result wrapping the identifier of the deployed integration.
-
-        """
-        client_result = self._get_client_or_fail()
-        if client_result.failure:
-            return r[str].from_failure(client_result)
-        client = client_result.value
-        created_result = client.create_integration(integration_data)
-        if created_result.failure:
-            return r[str].from_failure(created_result)
-        created_data = created_result.value
-        integration_id = str(created_data.get("id", ""))
-        if not integration_id:
-            return r[str].fail("No integration ID returned")
-        self.logger.info("Integration deployed successfully: %s", integration_id)
-        return r[str].ok(integration_id)
-
-    def deploy_integration(self, integration_data: t.JsonMapping) -> p.Result[str]:
-        """Deploy an integration to Oracle OIC.
-
-        Args:
-            integration_data: Integration configuration data.
-
-        Returns:
-            Result wrapping the deployed integration ID.
-
-        """
-        try:
-            return self._deploy_integration_impl(integration_data)
-        except c.EXC_NETWORK_TYPE as e:
-            self.logger.exception("Failed to deploy integration")
-            return r[str].fail_op("Integration deployment", e)
 
     def _list_connections_impl(
         self,

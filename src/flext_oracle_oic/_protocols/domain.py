@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from flext_auth import FlextAuthProtocols
+from pydantic import JsonValue
 
 from flext_oracle_oic import t
 
@@ -254,29 +255,23 @@ class FlextOracleOicProtocolsDomain:
         description: str
 
     @runtime_checkable
-    class IntegrationStatus(FlextAuthProtocols.BaseModel, Protocol):
+    class Config(FlextAuthProtocols.BaseModel, Protocol):
         """Structural data contract projected from the owning model."""
 
-        version: t.NonNegativeInt
-        unique_id: t.NonEmptyStr
-
         @property
-        def created_at(self) -> datetime:
-            """Creation timestamp (configured timezone)."""
+        def api(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
-        updated_at: datetime | None
-
         @property
-        def domain_events(self) -> Sequence[p.DomainEvent]:
-            """List of uncommitted domain events for event sourcing."""
+        def integration(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
             ...
 
-        integration_id: str
-        integration_version: str
-        status: str
-        last_updated: str
-        activated_by: str
+        @property
+        def validation(self) -> Mapping[str, JsonValue]:
+            """Structural member projected from the owning model."""
+            ...
 
 
 __all__: list[str] = ["FlextOracleOicProtocolsDomain"]

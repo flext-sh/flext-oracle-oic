@@ -11,10 +11,7 @@ from __future__ import annotations
 
 from flext_auth import FlextAuthModels
 
-from flext_oracle_oic._models import (
-    FlextOracleOicModelsDomain,
-    FlextOracleOicModelsFieldValidation,
-)
+from flext_oracle_oic._models import FlextOracleOicModelsDomain
 
 
 class FlextOracleOicModels(FlextAuthModels):
@@ -25,7 +22,9 @@ class FlextOracleOicModels(FlextAuthModels):
     the [Project]Models pattern for centralized Pydantic validation.
     """
 
-    class OracleOic(FlextOracleOicModelsFieldValidation, FlextOracleOicModelsDomain):
+    class OracleOic(
+        FlextOracleOicModelsDomain,
+    ):
         """OracleOic domain namespace."""
 
 

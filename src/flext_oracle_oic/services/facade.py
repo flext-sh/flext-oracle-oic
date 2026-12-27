@@ -1,8 +1,7 @@
 """FLEXT Oracle OIC Service - MRO Composition Facade.
 
 Service facade composing all domain mixins via MRO inheritance. Each mixin
-encapsulates a single concern (CRUD, lifecycle, patterns, orchestration,
-monitoring, auth).
+encapsulates a single concern (integration records, lifecycle, scheduled runs).
 
 Copyright (c) 2025 FLEXT Team. All rights reserved.
 SPDX-License-Identifier: MIT
@@ -13,17 +12,13 @@ from __future__ import annotations
 
 from flext_oracle_oic import FlextOracleOicServiceBase
 from flext_oracle_oic.services import (
-    FlextOracleOicAuth,
     FlextOracleOicIntegrationCrud,
     FlextOracleOicIntegrationLifecycle,
-    FlextOracleOicMonitoring,
     FlextOracleOicOrchestration,
 )
 
 
 class FlextOracleOicService(
-    FlextOracleOicAuth,
-    FlextOracleOicMonitoring,
     FlextOracleOicOrchestration,
     FlextOracleOicIntegrationLifecycle,
     FlextOracleOicIntegrationCrud,
@@ -32,12 +27,10 @@ class FlextOracleOicService(
     """Unified Oracle OIC Service - MRO Composition Facade.
 
     Composes all Oracle OIC functionality via mixin inheritance:
-    - FlextOracleOicIntegrationCrud: create, get, update, delete, deploy, list
+    - FlextOracleOicIntegrationCrud: get, delete, list connections
     - FlextOracleOicIntegrationLifecycle: activate, deactivate, test_connection
-    - FlextOracleOicOrchestration: app-driven, scheduled, file transfer
-    - FlextOracleOicMonitoring: health status, performance metrics
-    - FlextOracleOicAuth: token refresh, token validation
-    - FlextOracleOicServiceBase: client management, value normalization, settings
+    - FlextOracleOicOrchestration: scheduled runs
+    - FlextOracleOicServiceBase: client management, integration listing, settings
     """
 
 
