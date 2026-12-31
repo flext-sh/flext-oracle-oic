@@ -232,7 +232,7 @@ make check
 ### Support Channels
 
 - **Defects and Work**: Record execution intent, dependencies, and exact command
-  evidence in the selected Beads store. Pull requests and CI mirror that record;
+  evidence in the work record. Pull requests and CI mirror that record;
   GitHub issues are not a second source of execution status.
 - **Questions**: Check existing documentation and README files first
 - **Contributing**: Follow development guidelines in
